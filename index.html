@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SnapFit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: confident fashion-editorial, fast and tidy like a shipped shopping app
+   IDEA: a lookbook page where every garment wears a small numbered tag
+   PICTURE: the outfit photo itself, small tags on each garment, a detail sheet per piece
+   COLOUR and TYPE: white ground, near-black ink, one fuchsia accent; DM Serif Display + Inter
+   LAYOUT: app shell; mobile = bottom tabs + bottom sheet, desktop = top tabs + side drawer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121014);--ink:light-dark(#141214,#f3eff2);--mute:light-dark(#6b646b,#a49ca5);--line:light-dark(#e8e3e7,#2c2730);--panel:light-dark(#f6f3f5,#1c1920);--acc:light-dark(#c2185b,#ff5c93);--accink:light-dark(#fff,#1a0710);--soft:light-dark(#fbe7ef,#3a1a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:24px}h3{margin:0;font-size:16px;line-height:1.3;font-weight:600}
+button{font:inherit;color:inherit}
+.i{flex:none;display:block}.fill path{fill:currentColor}
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;display:flex;align-items:center;gap:14px}
+.logo{font:24px "DM Serif Display",serif;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.tabs{display:flex;gap:4px}
+.tab{border:0;background:none;min-height:44px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--mute);display:flex;align-items:center;gap:6px}
+.tab[aria-current=page]{color:var(--ink);background:var(--panel)}
+.tab b{font-size:11px;background:var(--acc);color:var(--accink);border-radius:999px;padding:0 6px;line-height:18px}
+.pill{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.bottom .tab{flex-direction:column;gap:2px;font-size:12px;min-height:54px;flex:1;border-radius:14px}
+.bottom .tab[aria-current=page]{color:var(--acc);background:none}
+@media(min-width:900px){.bottom{display:none}body{padding-bottom:0}}
+@media(max-width:899px){.top .tabs{display:none}}
+main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
+.btn{appearance:none;border:0;border-radius:999px;min-height:48px;padding:0 20px;font-weight:600;font-size:15px;cursor:pointer;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.btn.acc{background:var(--acc);color:var(--accink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mute{color:var(--mute)}.small{font-size:13px}
+/* empty state */
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(20px,4vw,48px);align-items:center;background:var(--panel);border-radius:24px;padding:clamp(22px,4vw,48px)}
+.hero p{color:var(--mute);margin:12px 0 22px;max-width:46ch}
+.hero .acts{display:grid;gap:10px;max-width:380px}
+.hero .fig{position:relative;justify-self:center;width:min(280px,100%);aspect-ratio:2/3;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px #0002}
+.hero .fig img{width:100%;height:100%;display:block}
+.drop.over{outline:3px dashed var(--acc);outline-offset:6px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.steps div{background:var(--panel);border-radius:16px;padding:14px 16px;font-size:14px}
+.steps b{display:block;font-size:13px;color:var(--acc)}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.hero .fig{width:160px;grid-row:1}.steps{grid-template-columns:minmax(0,1fr)}}
+/* results */
+.res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:899px){.res{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border-radius:20px;display:grid;place-items:center;padding:10px;position:relative}
+@media(min-width:900px){.stagecol{position:sticky;top:84px}}
+.frame{position:relative;line-height:0;user-select:none;-webkit-user-select:none}
+.frame img{max-width:100%;max-height:68vh;width:auto;height:auto;display:block;border-radius:12px}
+.frame.draw{cursor:crosshair;touch-action:none}
+.tag{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;border:1.5px solid #fff;background:color-mix(in srgb,var(--acc) 82%,transparent);color:#fff;font:600 11px/19px Inter,sans-serif;text-align:center;box-shadow:0 1px 6px #0005;cursor:pointer;padding:0;transition:transform .15s}
+.tag::after{content:"";position:absolute;inset:-11px}
+.tag.on{transform:translate(-50%,-50%) scale(1.25);background:var(--acc)}
+.tags.off .tag:not(.on){opacity:0;pointer-events:none}
+.hl{position:absolute;border:2px solid #fff;border-radius:8px;box-shadow:0 0 0 2px var(--acc),0 0 0 9999px #0004;pointer-events:none}
+.draft{position:absolute;border:2px dashed #fff;background:#ffffff22;box-shadow:0 0 0 2px var(--acc);border-radius:6px;pointer-events:none}
+.scanline{position:absolute;left:0;right:0;height:3px;background:var(--acc);box-shadow:0 0 18px 4px var(--acc);top:0;animation:sweep 1.8s ease-in-out infinite alternate}
+@keyframes sweep{to{top:calc(100% - 3px)}}
+.busy{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 16px;font:600 14px/1.4 Inter;box-shadow:0 4px 16px #0003;white-space:nowrap}
+.stagebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px;background:var(--soft)}
+.note.err{background:var(--soft);color:var(--ink)}
+.drawbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;font-size:14px}
+.drawbar .btn{background:var(--bg);color:var(--ink)}.drawbar .btn.acc{background:var(--acc);color:var(--accink)}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.items{display:grid;gap:10px}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;border:1.5px solid var(--line);border-radius:16px;padding:10px;background:var(--bg);cursor:pointer;text-align:left;width:100%}
+.card.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.thumb{width:72px;height:72px;border-radius:12px;background-color:var(--panel);background-repeat:no-repeat;position:relative;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.num{position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--accink);font:600 11px/20px Inter;text-align:center}
+.meta{font-size:13px;color:var(--mute);margin:2px 0 0}
+.badge{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;background:var(--panel);margin-top:6px}
+.badge.hot{background:var(--soft);color:var(--acc)}
+.iconbtn{border:0;background:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--mute)}
+.iconbtn.on{color:var(--acc)}
+.skel{height:94px;border-radius:16px;background:linear-gradient(90deg,var(--panel),var(--line),var(--panel));background-size:200% 100%;animation:sh 1.2s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.empty{border:1.5px dashed var(--line);border-radius:18px;padding:32px 20px;color:var(--mute);text-align:center}
+.empty h2{color:var(--ink);margin-bottom:8px}
+/* sheet */
+.scrim{position:fixed;inset:0;background:#0006;z-index:40}
+.sheet{position:fixed;z-index:50;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;left:0;right:0;bottom:0;max-height:90vh;border-radius:24px 24px 0 0;padding:0 18px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0003;animation:up .22s ease-out}
+.sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:10px auto 4px}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:900px){.sheet{left:auto;top:0;width:440px;max-height:none;border-radius:0;padding:24px 24px 32px;box-shadow:-10px 0 40px #0002;animation:none}.sheet::before{display:none}}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:1}
+.heroimg{height:220px;border-radius:18px;background-color:var(--panel);background-repeat:no-repeat;margin:4px 0 16px;overflow:hidden}
+.heroimg img{width:100%;height:100%;object-fit:contain;display:block}
+.sec{margin-top:18px}
+.lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.qrow{display:flex;gap:8px}
+input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--panel);border-radius:14px;padding:4px;gap:4px}
+.seg button{border:0;background:none;min-height:40px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px #0002}
+.shops{display:grid;gap:8px;margin-top:10px}
+.shop{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-radius:14px;border:1.5px solid var(--line);text-decoration:none;color:var(--ink)}
+.shop:hover{border-color:var(--acc)}
+.shop .lg{width:36px;height:36px;border-radius:10px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.shop span{flex:1}.shop small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.danger{color:var(--acc)}
+.field{display:grid;gap:6px;margin-top:14px;font-size:14px;font-weight:500}
+/* lists */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.scancard{border:1.5px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg);cursor:pointer;text-align:left;padding:0;display:grid}
+.scancard .ph{height:240px;background:var(--panel)}.scancard .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.scancard div.t{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font-size:14px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+.toast.show{opacity:1}
+@media(min-width:900px){.toast{bottom:28px}}
+@media(prefers-reduced-motion:reduce){.scanline,.skel{animation:none}.sheet{animation:none}.tag{transition:none}}
+[hidden]{display:none!important}
+.setwrap{display:grid;gap:14px;max-width:720px}
+.setcard{background:var(--panel);border-radius:20px;padding:18px}
+.setcard h2{font-size:22px;margin-bottom:6px}.setcard .seg{margin-top:12px;background:var(--bg)}
+.setcard .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rangeout{font-size:17px;white-space:nowrap}
+.dual{position:relative;height:44px;margin:14px 4px 6px}
+.dual .track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:linear-gradient(90deg,var(--line) var(--a),var(--acc) var(--a),var(--acc) var(--b),var(--line) var(--b))}
+.dual input{position:absolute;inset:0;width:100%;height:44px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.dual input::-webkit-slider-runnable-track{background:none;height:44px}
+.dual input::-moz-range-track{background:none}
+.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:28px;height:28px;margin-top:8px;border-radius:50%;background:var(--bg);border:3px solid var(--acc);box-shadow:0 2px 6px #0003;cursor:grab}
+.dual input::-moz-range-thumb{pointer-events:auto;width:22px;height:22px;border-radius:50%;background:var(--bg);border:3px solid var(--acc);box-shadow:0 2px 6px #0003;cursor:grab}
+.dual input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--acc);outline-offset:2px}
+.shoplist{display:grid;gap:6px}
+.shoprow{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:14px;padding:8px 12px;min-height:56px;cursor:pointer}
+.shoprow .lg{width:34px;height:34px;border-radius:10px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.shoprow .nm{flex:1;font-weight:500}.shoprow small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s}
+.sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(18px)}
+@media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><i></i>SnapFit</div>
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab" data-view="scan">Scan</button>
+    <button class="tab" data-view="saved">Saved <b id="savedN" hidden></b></button>
+    <button class="tab" data-view="history">History</button>
+    <button class="tab" data-view="settings">Settings</button>
+  </nav>
+  <button class="pill" id="prefsBtn" aria-label="Shopping settings"></button>
+</header>
+
+<main>
+  <section id="v-scan">
+    <div id="scanEmpty">
+      <div class="hero drop" id="drop">
+        <div>
+          <h1>Snap an outfit. Shop every piece.</h1>
+          <p>Take a photo, upload one or paste a screenshot. SnapFit tags each garment and finds where to buy it, plus cheaper and second-hand options.</p>
+          <div class="acts">
+            <label class="btn acc" for="camIn"><span id="ic-cam"></span>Take a photo</label>
+            <label class="btn ghost" for="fileIn"><span id="ic-up"></span>Upload photo or screenshot</label>
+            <button class="btn ghost" data-act="demo" type="button">Try a sample outfit</button>
+          </div>
+          <p class="small" style="margin:14px 0 0">Tip: you can also drag a photo here or paste with Ctrl/⌘+V.</p>
+        </div>
+        <div class="fig"><img id="heroImg" alt="Sample outfit: camel trench coat, white tee, blue jeans, white trainers"></div>
+      </div>
+      <div class="steps">
+        <div><b>1. Snap</b>Any photo works, even a screenshot from Instagram or TikTok.</div>
+        <div><b>2. Tap a tag</b>Each garment gets a number. Fine-tune colour, fabric and fit.</div>
+        <div><b>3. Shop or save</b>Best match, cheaper lookalikes or pre-loved, at shops in your country.</div>
+      </div>
+      <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+      <input id="fileIn" type="file" accept="image/*" hidden>
+    </div>
+
+    <div id="scanRes" hidden>
+      <div class="res">
+        <div class="stagecol">
+          <div class="stage">
+            <div class="frame" id="frame">
+              <img id="photo" alt="Your outfit photo">
+              <div id="hl"></div>
+              <div class="tags" id="tags"></div>
+              <div class="draft" id="draft" hidden></div>
+              <div id="busy" hidden><div class="scanline"></div><div class="busy" id="busyText">Finding garments…</div></div>
+            </div>
+          </div>
+          <div class="drawbar" id="drawbar" hidden>
+            <span id="drawMsg">Drag a box around the missed item.</span>
+            <span class="row"><button class="btn sm" data-act="drawCancel">Cancel</button><button class="btn sm acc" data-act="drawGo" id="drawGo" disabled>Find it</button></span>
+          </div>
+          <div class="stagebar" id="stagebar">
+            <button class="btn sm ghost" data-act="tags" id="tagsBtn"></button>
+            <button class="btn sm ghost" data-act="draw"><span id="ic-plus"></span>Add a missed item</button>
+            <button class="btn sm ghost" data-act="new"><span id="ic-cam2"></span>New scan</button>
+          </div>
+          <div id="notes"></div>
+        </div>
+        <div>
+          <div class="head"><h2 id="count">Finding garments</h2><button class="btn sm ghost" data-act="copyList" id="copyBtn" hidden><span id="ic-copy"></span>Copy list</button></div>
+          <div class="chips" id="filters"></div>
+          <div class="items" id="items"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-saved" hidden>
+    <div class="head"><h1>Saved pieces</h1></div>
+    <div id="savedList"></div>
+  </section>
+
+  <section id="v-settings" hidden>
+    <div class="head"><h1>Settings</h1></div>
+    <div id="setBody" class="setwrap"></div>
+  </section>
+
+  <section id="v-history" hidden>
+    <div class="head"><h1>Recent scans</h1><button class="btn sm ghost" data-act="clearHist" id="clearHist" hidden>Clear history</button></div>
+    <p class="small mute" style="margin:-4px 0 16px">Faces are pixelated before a scan is saved.</p>
+    <div id="histList"></div>
+  </section>
+</main>
+
+<nav class="bottom" aria-label="Sections">
+  <button class="tab" data-view="scan"><span id="ic-b1"></span>Scan</button>
+  <button class="tab" data-view="saved"><span id="ic-b2"></span>Saved</button>
+  <button class="tab" data-view="history"><span id="ic-b3"></span>History</button>
+  <button class="tab" data-view="settings"><span id="ic-b4"></span>Settings</button>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="Item details"></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc=encodeURIComponent;
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+const ICON={cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M4 20h16"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',plus:'<path d="M12 5v14M5 12h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
+const ico=(n,s=20,f)=>`<svg class="i${f?' fill':''}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+[['ic-cam','cam'],['ic-up','up'],['ic-plus','plus',18],['ic-cam2','cam',18],['ic-copy','copy',18],['ic-b1','scan',22],['ic-b2','heart',22],['ic-b3','clock',22],['ic-b4','sliders',22]].forEach(([id,n,s])=>$('#'+id).outerHTML=ico(n,s||20));
+
+/* ---------- countries & shops ---------- */
+const P={google:(a,b)=>`&tbs=mr:1,price:1${a?',ppr_min:'+a:''}${b?',ppr_max:'+b:''}`,amazon:(a,b)=>`&rh=p_36:${a?a*100:''}-${b?b*100:''}`,ebay:(a,b)=>(a?'&_udlo='+a:'')+(b?'&_udhi='+b:''),vinted:(a,b)=>(a?'&price_from='+a:'')+(b?'&price_to='+b:''),trendyol:(a,b)=>`&prc=${a||0}-${b||999999}`};
+const D=(id,n,grp,u,o={})=>({id,n,grp,u,...o});
+const EBAY={cond:{best:'&LH_ItemCondition=1000',less:'&LH_ItemCondition=1000',used:'&LH_ItemCondition=3000'},tiers:['best','less','used'],price:P.ebay,asc:'&_sop=15'};
+const GROUPS=[['search','Search everywhere'],['market','Marketplaces & department stores'],['brand','High street & fashion brands'],['sport','Sportswear & trainers'],['lux','Designer & luxury'],['value','Discount & outlet'],['used','Pre-loved & resale']];
+const R={
+ uk:{label:'United Kingdom',short:'UK',cur:'£',lang:'English',cap:500,step:5,dept:{women:"women's",men:"men's"},shops:[
+  D('google','Google Shopping','search','https://www.google.com/search?tbm=shop&gl=uk&q={q}',{price:P.google,cheap:1,def:1}),
+  D('amazon','Amazon','market','https://www.amazon.co.uk/s?k={q}',{price:P.amazon,asc:'&s=price-asc-rank',cheap:1,def:1}),
+  D('asos','ASOS','market','https://www.asos.com/search/?q={q}',{asc:'&sort=priceasc',cheap:1,def:1}),
+  D('zalando','Zalando','market','https://www.zalando.co.uk/catalog/?q={q}',{def:1}),
+  D('johnlewis','John Lewis','market','https://www.johnlewis.com/search?search-term={q}',{def:1}),
+  D('ebay','eBay','market','https://www.ebay.co.uk/sch/i.html?_nkw={q}',{...EBAY,def:1}),
+  D('next','Next','brand','https://www.next.co.uk/search?w={q}',{def:1}),
+  D('ms','M&S','brand','site:marksandspencer.com',{def:1}),
+  D('zara','Zara','brand','https://www.zara.com/uk/en/search?searchTerm={q}'),
+  D('hm','H&M','brand','https://www2.hm.com/en_gb/search-results.html?q={q}',{cheap:1,def:1}),
+  D('uniqlo','Uniqlo','brand','site:uniqlo.com/uk',{cheap:1}),
+  D('mango','Mango','brand','site:shop.mango.com/gb'),
+  D('riverisland','River Island','brand','site:riverisland.com'),
+  D('newlook','New Look','brand','site:newlook.com',{cheap:1}),
+  D('boohoo','boohoo','brand','site:boohoo.com',{cheap:1}),
+  D('nike','Nike','sport','https://www.nike.com/gb/w?q={q}'),
+  D('adidas','adidas','sport','https://www.adidas.co.uk/search?q={q}'),
+  D('jd','JD Sports','sport','site:jdsports.co.uk'),
+  D('selfridges','Selfridges','lux','site:selfridges.com'),
+  D('farfetch','FARFETCH','lux','site:farfetch.com'),
+  D('tkmaxx','TK Maxx','value','site:tkmaxx.com',{cheap:1,def:1}),
+  D('sportsdirect','Sports Direct','value','site:sportsdirect.com',{cheap:1}),
+  D('vinted','Vinted','used','https://www.vinted.co.uk/catalog?search_text={q}',{price:P.vinted,def:1}),
+  D('depop','Depop','used','https://www.depop.com/search/?q={q}',{def:1}),
+  D('vestiaire','Vestiaire Collective','used','site:vestiairecollective.com')]},
+ tr:{label:'Türkiye',short:'TR',cur:'₺',lang:'Turkish',cap:20000,step:100,dept:{women:'kadın',men:'erkek'},shops:[
+  D('google','Google Alışveriş','search','https://www.google.com/search?tbm=shop&gl=tr&hl=tr&q={q}',{price:P.google,cheap:1,def:1}),
+  D('trendyol','Trendyol','market','https://www.trendyol.com/sr?q={q}',{price:P.trendyol,asc:'&sst=PRICE_BY_ASC',cheap:1,def:1}),
+  D('hepsiburada','Hepsiburada','market','https://www.hepsiburada.com/ara?q={q}',{asc:'&siralama=artanfiyat',cheap:1,def:1}),
+  D('amazon','Amazon','market','https://www.amazon.com.tr/s?k={q}',{price:P.amazon,asc:'&s=price-asc-rank',cheap:1,def:1}),
+  D('n11','n11','market','https://www.n11.com/arama?q={q}',{cheap:1}),
+  D('boyner','Boyner','market','site:boyner.com.tr',{def:1}),
+  D('lcw','LC Waikiki','brand','site:lcw.com',{cheap:1,def:1}),
+  D('defacto','DeFacto','brand','site:defacto.com.tr',{cheap:1}),
+  D('koton','Koton','brand','site:koton.com',{cheap:1,def:1}),
+  D('mavi','Mavi','brand','site:mavi.com',{def:1}),
+  D('network','Network','brand','site:network.com.tr'),
+  D('ipekyol','İpekyol','brand','site:ipekyol.com.tr'),
+  D('zara','Zara','brand','https://www.zara.com/tr/tr/search?searchTerm={q}',{def:1}),
+  D('hm','H&M','brand','https://www2.hm.com/tr_tr/search-results.html?q={q}',{cheap:1}),
+  D('mango','Mango','brand','site:shop.mango.com/tr'),
+  D('bershka','Bershka','brand','site:bershka.com/tr',{cheap:1}),
+  D('pullbear','Pull&Bear','brand','site:pullandbear.com/tr',{cheap:1}),
+  D('nike','Nike','sport','https://www.nike.com/tr/w?q={q}'),
+  D('adidas','adidas','sport','site:adidas.com.tr'),
+  D('flo','FLO','sport','site:flo.com.tr',{cheap:1}),
+  D('superstep','Superstep','sport','site:superstep.com.tr'),
+  D('beymen','Beymen','lux','site:beymen.com'),
+  D('vakko','Vakko','lux','site:vakko.com'),
+  D('dolap','Dolap','used','https://dolap.com/ara?q={q}',{def:1}),
+  D('gardrops','Gardrops','used','site:gardrops.com',{def:1})]}
+};
+for(const r of Object.values(R))for(const s of r.shops){if(!s.tiers)s.tiers=s.grp==='used'?['used']:s.cheap?['best','less']:['best'];s.host=s.u.startsWith('site:')?s.u.slice(5):s.u.replace(/^https:\/\/(www2?\.)?/,'').split('/')[0]}
+
+/* ---------- demo ---------- */
+const DEMO_SVG=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ece6de"/><stop offset="1" stop-color="#d2c8bb"/></linearGradient></defs><rect width="600" height="900" fill="url(#g)"/><ellipse cx="300" cy="868" rx="170" ry="16" fill="#0002"/><circle cx="300" cy="112" r="52" fill="#c99a78"/><path d="M248 96q52-70 104 0q-6-48-52-50q-46 2-52 50z" fill="#2b1d16"/><rect x="282" y="158" width="36" height="26" fill="#c99a78"/><path d="M232 190h136l20 290h-176z" fill="#f7f5f0"/><path d="M200 180q100-30 200 0l40 330q-30 20-60 10l-10-250-10 290h-160l-10-290-10 250q-30 10-60-10z" fill="#b8875a"/><path d="M262 180l38 120 38-120" fill="#f7f5f0"/><path d="M300 300v260" stroke="#8f6540" stroke-width="3"/><circle cx="286" cy="350" r="6" fill="#5a3d24"/><circle cx="286" cy="410" r="6" fill="#5a3d24"/><circle cx="314" cy="350" r="6" fill="#5a3d24"/><circle cx="314" cy="410" r="6" fill="#5a3d24"/><rect x="226" y="440" width="148" height="12" fill="#8f6540"/><path d="M372 200l-120 240" stroke="#1b1b1b" stroke-width="6"/><rect x="226" y="430" width="72" height="56" rx="10" fill="#1b1b1b"/><path d="M240 560h120l6 270h-54l-12-220-12 220h-54z" fill="#3e5f8a"/><path d="M240 560h120v22h-120z" fill="#344f74"/><path d="M226 830h68v28h-80q-6-20 12-28z" fill="#fafafa"/><path d="M306 830h68q18 8 12 28h-80z" fill="#fafafa"/><path d="M214 852h80M306 852h80" stroke="#d6d6d6" stroke-width="6"/></svg>`;
+const DEMO_URL='data:image/svg+xml;charset=utf-8,'+enc(DEMO_SVG);
+const DEMO=[
+ {name:'Camel belted trench coat',category:'outerwear',noun:'trench coat',colour:'camel',material:'cotton gabardine',fit:'knee length',keywords:['belted','single-breasted'],brand:null,match:'common',details:'Notch lapels, dark buttons, tie belt',box:[0.27,0.19,0.46,0.42]},
+ {name:'White crew-neck T-shirt',category:'top',noun:'t-shirt',colour:'white',material:'cotton',fit:'relaxed',keywords:['crew neck'],brand:null,match:'common',details:'Plain jersey tee',box:[0.42,0.21,0.16,0.13]},
+ {name:'Black leather crossbody bag',category:'bag',noun:'crossbody bag',colour:'black',material:'leather',fit:'small',keywords:['structured'],brand:null,match:'common',details:'Thin strap worn across the body',box:[0.37,0.47,0.13,0.08]},
+ {name:'Mid-blue straight-leg jeans',category:'bottom',noun:'jeans',colour:'mid blue',material:'denim',fit:'straight leg',keywords:['high rise'],brand:null,match:'common',details:'Full length, clean wash',box:[0.39,0.62,0.22,0.3]},
+ {name:'White leather trainers',category:'shoes',noun:'trainers',colour:'white',material:'leather',fit:'low top',keywords:['minimal'],brand:null,match:'common',details:'Clean minimal sneaker',box:[0.34,0.91,0.32,0.06]}
+];
+
+/* ---------- state ---------- */
+const S={view:'scan',region:'uk',dept:'',price:{},shops:{},shopFilter:'',photo:null,items:[],faces:[],quality:'good',sel:-1,filter:'all',tags:true,drawing:false,draft:null,busy:false,scanId:null,lang:'English',tier:'best',saved:[],scans:[],detail:null,err:''};
+let AI=null,AIimg=false;
+
+/* ---------- storage: private per-user db, else this browser ---------- */
+const ls={get(k,d){try{const v=localStorage.getItem('snapfit:'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('snapfit:'+k,JSON.stringify(v));return true}catch(e){return false}}};
+const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),ms))]);
+const Store={db:null,id:null,
+ async init(){try{if(!window.claude)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(db&&user){const id=await user.id();if(id){this.db=db;this.id=id}}}catch(e){this.db=null}},
+ base(){return this.db.doc(`data/users/${this.id}/profile`)},
+ fail(){this.db=null},
+ async prefs(){if(this.db){try{const s=await timeout(this.base().get(),10000);return s.exists?s.data():{}}catch(e){this.fail()}}return ls.get('prefs',{})},
+ async savePrefs(p){ls.set('prefs',p);if(this.db){try{await this.base().set(p)}catch(e){}}},
+ async list(c){if(this.db){try{const s=await timeout(this.base().collection(c).orderBy('t','desc').limit(c==='scans'?24:300).get(),10000);return s.docs.map(d=>({...d.data(),id:d.id}))}catch(e){this.fail()}}return ls.get(c,[])},
+ async put(c,o){if(this.db){try{await this.base().collection(c).doc(o.id).set(o);return true}catch(e){if(e&&e.code==='quota_exceeded'){toast('Storage is full. Delete some saved items.');return false}this.fail()}}
+  const a=ls.get(c,[]).filter(x=>x.id!==o.id);a.unshift(o);while(a.length&&!ls.set(c,a.slice(0,c==='scans'?6:120)))a.pop();return true},
+ async del(c,id){if(this.db){try{await this.base().collection(c).doc(id).delete();return}catch(e){this.fail()}}ls.set(c,ls.get(c,[]).filter(x=>x.id!==id))}
+};
+
+/* ---------- helpers ---------- */
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2200)}
+const reg=()=>R[S.region];
+const rng=()=>{const r=reg(),v=S.price[S.region];return Array.isArray(v)?[Math.max(0,Math.min(+v[0]||0,r.cap)),Math.max(0,Math.min(+v[1]||r.cap,r.cap))]:[0,r.cap]};
+const priceOn=()=>{const[a,b]=rng(),c=reg().cap;return[a>0?a:0,b<c?b:0]};
+const money=n=>reg().cur+Number(n).toLocaleString('en-GB');
+function rangeText(){const[a,b]=priceOn();return !a&&!b?'Any price':a&&b?`${money(a)}–${money(b)}`:a?`From ${money(a)}`:`Up to ${money(b)}`}
+function enabled(){const v=S.shops[S.region];return new Set(Array.isArray(v)?v:reg().shops.filter(s=>s.def).map(s=>s.id))}
+function shopURL(s,q,kind){let u=s.u.startsWith('site:')?`https://www.google.com/search?q=${enc(q+' '+s.u)}`:s.u.replace('{q}',enc(q));if(s.cond&&s.cond[kind])u+=s.cond[kind];if(kind==='less'&&s.asc)u+=s.asc;const[a,b]=priceOn();if((a||b)&&s.price)u+=s.price(a,b);return u}
+function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}
+async function toJpeg(file,max=1280){const u=URL.createObjectURL(file);const img=await loadImg(u);const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);return new Promise(r=>c.toBlob(r,'image/jpeg',0.86))}
+function cropCanvas(b,max,pad=0.08){const img=S.photo.img,W=S.photo.w,H=S.photo.h;let x=(b[0]-b[2]*pad)*W,y=(b[1]-b[3]*pad)*H,w=b[2]*(1+2*pad)*W,h=b[3]*(1+2*pad)*H;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(W-x,w);h=Math.min(H-y,h);const k=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(img,x,y,w,h,0,0,c.width,c.height);return c}
+function historyImage(){const img=S.photo.img,W=S.photo.w,H=S.photo.h;let max=720,out='';for(let n=0;n<3;n++){const k=Math.min(1,max/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+ for(const f of S.faces){const fx=f[0]*c.width,fy=f[1]*c.height,fw=f[2]*c.width,fh=f[3]*c.height;if(fw<2||fh<2)continue;const t=document.createElement('canvas');t.width=8;t.height=Math.max(1,Math.round(8*fh/fw));t.getContext('2d').drawImage(c,fx,fy,fw,fh,0,0,t.width,t.height);x.imageSmoothingEnabled=false;x.drawImage(t,0,0,t.width,t.height,fx,fy,fw,fh);x.imageSmoothingEnabled=true}
+ out=c.toDataURL('image/jpeg',0.72);if(out.length<200000)break;max=Math.round(max*0.75)}return out}
+function bgCrop(b,T,url){const W=S.photo?S.photo.w:600,H=S.photo?S.photo.h:900,bw=Math.max(b[2],0.03)*W*1.15,bh=Math.max(b[3],0.03)*H*1.15,s=Math.min(T.w/bw,T.h/bh),cx=(b[0]+b[2]/2)*W*s,cy=(b[1]+b[3]/2)*H*s;
+ return `background-image:url('${String(url).replace(/'/g,"%27")}');background-size:${W*s}px ${H*s}px;background-position:${T.w/2-cx}px ${T.h/2-cy}px`}
+
+/* ---------- query building ---------- */
+function norm(x,box,lang){const kw=Array.isArray(x.keywords)?x.keywords.slice(0,3).map(String):[];
+ return{id:x.id?String(x.id):uid(),name:String(x.name||x.noun||'Item'),category:String(x.category||'accessory').toLowerCase(),noun:String(x.noun||x.name||''),colour:x.colour?String(x.colour):'',material:x.material?String(x.material):'',fit:x.fit?String(x.fit):'',keywords:kw,brand:x.brand&&x.brand!=='null'?String(x.brand):null,match:x.match==='distinctive'?'distinctive':'common',details:x.details?String(x.details):'',
+  box:(box||x.box||[0,0,1,1]).slice(0,4).map(n=>Math.min(1,Math.max(0,+n||0))),lang:lang||S.lang,on:{brand:true,colour:true,material:true,fit:false,kw:kw.map((_,i)=>i<2)},custom:null}}
+function query(it,kind){const r=reg(),o=it.on||{},p=[];
+ if(kind==='best'&&it.custom)return it.custom;
+ if(S.dept&&r.dept[S.dept])p.push(r.dept[S.dept]);
+ if(kind!=='less'&&o.brand&&it.brand)p.push(it.brand);
+ if(o.colour&&it.colour)p.push(it.colour);
+ if(kind==='best'&&o.material&&it.material)p.push(it.material);
+ it.keywords.forEach((k,i)=>{if(o.kw&&o.kw[i]&&(kind==='best'||i===0))p.push(k)});
+ if(kind==='best'&&o.fit&&it.fit)p.push(it.fit);
+ p.push(it.noun||it.name);return p.join(' ').replace(/\s+/g,' ').trim()}
+function shopLinks(it,kind){const q=query(it,kind),on=enabled(),[a,b]=priceOn();return reg().shops.filter(s=>on.has(s.id)&&s.tiers.includes(kind)).map(s=>({n:s.n,u:shopURL(s,q,kind),host:s.host,pf:!!(s.price&&(a||b)),site:s.u.startsWith('site:')})).filter(l=>l.u.startsWith('https://'))}
+
+/* ---------- AI ---------- */
+function scanPrompt(){const r=reg(),d=S.dept;return `You identify clothing in photos for a shopping app used in ${r.label}.
+List each distinct clothing item, pair of shoes, bag and visible accessory worn by the main person (at most 8; skip anything hidden or too small to shop for).${d?` The shopper wants ${d}'s clothing.`:''}
+Return ONLY JSON:
+{"quality":"good|blurry|dark|cropped|no_person","faces":[[x,y,w,h]],"items":[{"name":"short retail-style product name in English","category":"outerwear|top|bottom|dress|shoes|bag|accessory","noun":"product noun, e.g. trench coat","colour":"colour name","material":"best guess","fit":"cut, fit or length","keywords":["up to 3 distinctive style words"],"brand":"brand ONLY if a logo or unmistakable design is visible, else null","match":"distinctive|common","details":"under 12 words, English","box":[x,y,w,h]}]}
+${r.lang!=='English'?`Write noun, colour, material, fit and keywords in ${r.lang}: they become search terms on ${r.label} shops.\n`:''}box and faces are fractions (0-1) of image width and height; x,y is the top-left corner; make each box tight around the item. faces lists every visible face so it can be blurred. match is "distinctive" when the exact product is likely findable (logo, unusual print or design), otherwise "common". If there is no clothing, return "items":[].`}
+function onePrompt(){const r=reg();return `This image is a crop around one clothing item, shoe, bag or accessory, for a shopping app used in ${r.label}.${S.dept?` The shopper wants ${S.dept}'s clothing.`:''}
+Return ONLY JSON: {"item":{"name":"short retail-style product name in English","category":"outerwear|top|bottom|dress|shoes|bag|accessory","noun":"","colour":"","material":"","fit":"","keywords":["up to 3"],"brand":null,"match":"distinctive|common","details":"under 12 words, English"}}
+${r.lang!=='English'?`Write noun, colour, material, fit and keywords in ${r.lang}.\n`:''}If the crop shows no wearable item, return {"item":null}.`}
+async function ask(prompt,blob){const o={images:[blob],modelTier:'default'};let v=AI.json?await AI.json(prompt,o):(await AI(prompt,o)).text;if(typeof v==='string'){const m=v.match(/\{[\s\S]*\}/);v=m?JSON.parse(m[0]):{}}return v||{}}
+function aiError(e){const c=e&&e.code;return c==='not_granted'?'Photo analysis needs your permission. Try again and allow it.':c==='rate_limited'?'Too many scans in a short time. Wait a minute and try again.':'Couldn\'t analyse that photo. Try again or use another photo.'}
+
+/* ---------- scan flow ---------- */
+async function setPhoto(url){const img=await loadImg(url);S.photo={url,img,w:img.naturalWidth,h:img.naturalHeight};$('#photo').src=url}
+async function startScan(file){
+ if(!file||!file.type||!file.type.startsWith('image/')){toast('Choose an image file');return}
+ closeSheet();go('scan');
+ const blob=await toJpeg(file).catch(()=>null);if(!blob){toast('Couldn\'t read that image');return}
+ S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.lang=reg().lang;S.drawing=false;
+ await setPhoto(URL.createObjectURL(blob));
+ if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapFit on claude.ai while signed in, or try the sample outfit.';renderScan();return}
+ S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();
+ try{const v=await ask(scanPrompt(),blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));
+  S.faces=(Array.isArray(v.faces)?v.faces:[]).filter(f=>Array.isArray(f)&&f.length===4).map(f=>f.map(n=>Math.min(1,Math.max(0,+n||0))));
+  S.quality=['blurry','dark','cropped','no_person'].includes(v.quality)?v.quality:'good';
+  if(S.items.length)saveScan();
+ }catch(e){S.err=aiError(e)}
+ S.busy=false;renderScan();
+}
+async function demo(){closeSheet();go('scan');S.scanId=null;S.err='';S.quality='good';S.faces=[];S.lang='English';S.drawing=false;await setPhoto(DEMO_URL);S.items=DEMO.map(x=>norm(x,null,'English'));S.sel=-1;S.filter='all';renderScan();toast('Sample outfit loaded')}
+async function saveScan(){if(!S.scanId||!S.photo)return;let img;try{img=historyImage()}catch(e){return}
+ const o={id:S.scanId,t:Date.now(),region:S.region,lang:S.lang,w:S.photo.w,h:S.photo.h,img,items:S.items.map(({on,custom,...x})=>x),faces:S.faces};
+ S.scans=[o,...S.scans.filter(s=>s.id!==o.id)];await Store.put('scans',o);renderHistory()}
+async function openScan(id){const s=S.scans.find(x=>x.id===id);if(!s)return;closeSheet();go('scan');await setPhoto(s.img);S.scanId=s.id;S.items=(s.items||[]).map(x=>norm(x,x.box,s.lang));S.faces=s.faces||[];S.lang=s.lang||'English';S.sel=-1;S.filter='all';S.err='';S.quality='good';renderScan()}
+async function identifyDraft(){const b=S.draft;if(!b||!AI||!AIimg){toast('Photo analysis isn\'t available here');return}
+ const c=cropCanvas(b,768,0.02);let blob;try{blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.88))}catch(e){toast('Couldn\'t read that area');return}
+ S.drawing=false;S.busy=true;renderScan();$('#busyText').textContent='Identifying that item…';
+ try{const v=await ask(onePrompt(),blob);if(v.item&&(v.item.name||v.item.noun)){const it=norm(v.item,b);S.items.push(it);S.filter='all';S.sel=S.items.length-1;saveScan();toast('Item added')}else toast('No clothing found in that area')}catch(e){toast(aiError(e))}
+ S.busy=false;S.draft=null;renderScan();if(S.sel>-1)openDetail('scan',S.items[S.sel].id)}
+
+/* ---------- rendering ---------- */
+function go(v){S.view=v;['scan','saved','history','settings'].forEach(n=>$('#v-'+n).hidden=n!==v);$$('.tab').forEach(t=>t.toggleAttribute('aria-current',false));$$(`.tab[data-view="${v}"]`).forEach(t=>t.setAttribute('aria-current','page'));if(v==='scan')renderScan();if(v==='saved')renderSaved();if(v==='history')renderHistory();if(v==='settings')renderSettings();window.scrollTo(0,0)}
+function renderPrefsBtn(){const r=reg();$('#prefsBtn').innerHTML=`${ico('sliders',18)}<span>${esc(r.short)} · ${esc(rangeText()==='Any price'?r.cur:rangeText())}${S.dept?' · '+(S.dept==='women'?'Women':'Men'):''}</span>`;const n=S.saved.length;$('#savedN').hidden=!n;$('#savedN').textContent=n}
+function savedFor(it){return S.saved.find(s=>s.src===it.id)}
+function visibleItems(){return S.items.map((it,i)=>({it,i})).filter(({it})=>S.filter==='all'||it.category===S.filter)}
+function renderScan(){
+ const has=!!S.photo&&(S.items.length||S.busy||S.err||S.scanId!==undefined);
+ $('#scanEmpty').hidden=!!S.photo;$('#scanRes').hidden=!S.photo;if(!S.photo)return;
+ const fr=$('#frame');fr.classList.toggle('draw',S.drawing);
+ $('#busy').hidden=!S.busy;if(S.busy&&!S.drawing)$('#busyText').textContent=$('#busyText').textContent||'Finding garments…';
+ $('#drawbar').hidden=!S.drawing;$('#stagebar').hidden=S.drawing||S.busy;$('#drawGo').disabled=!S.draft;
+ $('#tagsBtn').innerHTML=(S.tags?ico('eyeoff',18)+'Hide tags':ico('eye',18)+'Show tags');
+ const d=$('#draft');d.hidden=!S.draft;if(S.draft){const b=S.draft;d.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${b[2]*100}%;height:${b[3]*100}%`}
+ const tg=$('#tags');tg.classList.toggle('off',!S.tags);tg.hidden=S.busy||S.drawing;
+ const vis=visibleItems();
+ tg.innerHTML=vis.map(({it,i})=>{const b=it.box;return `<button class="tag${i===S.sel?' on':''}" data-act="pick" data-i="${i}" style="left:${(b[0]+b[2]/2)*100}%;top:${(b[1]+b[3]/2)*100}%" aria-label="${i+1}: ${esc(it.name)}">${i+1}</button>`}).join('');
+ const sel=S.items[S.sel];$('#hl').innerHTML=sel&&!S.drawing&&!S.busy?`<div class="hl" style="left:${sel.box[0]*100}%;top:${sel.box[1]*100}%;width:${sel.box[2]*100}%;height:${sel.box[3]*100}%"></div>`:'';
+ const tips={blurry:'The photo looks blurry. A sharper shot finds closer matches.',dark:'The photo is quite dark. Better light helps with colours.',cropped:'Part of the outfit is cut off. A full-length shot finds more pieces.',no_person:'No one is wearing the clothes here. Flat-lays work, but results may be broader.'};
+ let notes='';if(S.err)notes+=`<div class="note err">${esc(S.err)}</div>`;else if(!S.busy&&S.quality!=='good')notes+=`<div class="note">${esc(tips[S.quality])}</div>`;
+ if(!S.busy&&S.items.length&&S.lang!==reg().lang)notes+=`<div class="note">These searches were written in ${esc(S.lang)}. Rescan the photo to get ${esc(reg().lang)} searches for ${esc(reg().label)} shops.</div>`;
+ if(!S.busy&&!S.err&&S.items.length&&!S.scanId)notes+=`<div class="note">This is a sample with ready-made results. Upload your own photo to run a live scan.</div>`;
+ $('#notes').innerHTML=notes;
+ $('#count').textContent=S.busy?'Finding garments':S.items.length?`${S.items.length} piece${S.items.length>1?'s':''} found`:S.err?'No results':'Nothing found';
+ $('#copyBtn').hidden=!S.items.length||S.busy;
+ const cats=[...new Set(S.items.map(i=>i.category))];
+ $('#filters').hidden=S.busy||cats.length<2;
+ $('#filters').innerHTML=['all',...cats].map(c=>`<button class="chip" data-act="filter" data-c="${esc(c)}" aria-pressed="${S.filter===c}">${c==='all'?'All':esc(c[0].toUpperCase()+c.slice(1))}${c==='all'?'':' · '+S.items.filter(i=>i.category===c).length}</button>`).join('');
+ const L=$('#items');
+ if(S.busy){L.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';return}
+ if(!S.items.length){L.innerHTML=S.err?'':`<div class="empty"><h2>No clothing found</h2><p>Try a clearer, full-length photo, or drag a box around an item with “Add a missed item”.</p></div>`;return}
+ L.innerHTML=vis.map(({it,i})=>{const sv=!!savedFor(it);return `<div class="card${i===S.sel?' on':''}" data-act="open" data-i="${i}" role="button" tabindex="0" aria-label="${esc(it.name)}">
+  <div class="thumb" style="${bgCrop(it.box,{w:72,h:72},S.photo.url)}"><span class="num">${i+1}</span></div>
+  <div><h3>${esc(it.name)}</h3><p class="meta">${esc(it.category)}${it.brand?' · '+esc(it.brand):''}</p><span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Exact match likely':'Lookalikes'}</span></div>
+  <button class="iconbtn${sv?' on':''}" data-act="save" data-i="${i}" aria-label="${sv?'Remove from saved':'Save'}" aria-pressed="${sv}">${ico('heart',22,sv)}</button></div>`}).join('');
+}
+function renderSaved(){renderPrefsBtn();const L=$('#savedList');
+ if(!S.saved.length){L.innerHTML=`<div class="empty"><h2>Nothing saved yet</h2><p>Tap the heart on any piece to keep it here with its shopping links.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>`;return}
+ L.innerHTML='<div class="items">'+S.saved.map(s=>`<div class="card" data-act="openSaved" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="thumb">${s.crop&&s.crop.startsWith('data:image/')?`<img src="${esc(s.crop)}" alt="">`:''}</div><div><h3>${esc(s.it.name)}</h3><p class="meta">${esc(s.it.category)} · saved ${esc(new Date(s.t).toLocaleDateString())}</p></div><button class="iconbtn on" data-act="unsave" data-id="${esc(s.id)}" aria-label="Remove from saved">${ico('heart',22,1)}</button></div>`).join('')+'</div>'}
+function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.length;
+ if(!S.scans.length){L.innerHTML=`<div class="empty"><h2>No scans yet</h2><p>Your scans appear here so you can come back to them.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>`;return}
+ L.innerHTML='<div class="grid">'+S.scans.map(s=>`<div class="scancard" data-act="openScan" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="ph">${s.img&&s.img.startsWith('data:image/')?`<img src="${esc(s.img)}" alt="">`:''}</div><div class="t"><div><h3>${(s.items||[]).length} pieces</h3><p class="meta">${esc(new Date(s.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</p></div><button class="iconbtn" data-act="delScan" data-id="${esc(s.id)}" aria-label="Delete scan">${ico('trash',20)}</button></div></div>`).join('')+'</div>'}
+
+/* ---------- detail sheet ---------- */
+function detailItem(){const d=S.detail;if(!d)return null;if(d.src==='scan')return S.items.find(x=>x.id===d.id)||null;const s=S.saved.find(x=>x.id===d.id);return s?s.live||(s.live=norm(s.it,s.it.box,s.it.lang)):null}
+function openDetail(src,id){S.detail={src,id};S.tier='best';if(src==='scan'){S.sel=S.items.findIndex(x=>x.id===id);renderScan()}$('#scrim').hidden=false;$('#sheet').hidden=false;renderDetail();$('#sheet').scrollTop=0;setTimeout(()=>{const c=$('#sheet .shead button');c&&c.focus({preventScroll:true})},50)}
+function closeSheet(){S.detail=null;$('#scrim').hidden=true;$('#sheet').hidden=true;if(S.sel>-1){S.sel=-1;renderScan()}}
+function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet();return}
+ const fromScan=S.detail.src==='scan',sv=fromScan?!!savedFor(it):true,num=fromScan?S.items.indexOf(it)+1:0,saved=!fromScan&&S.saved.find(x=>x.id===S.detail.id);
+ const hero=fromScan?`<div class="heroimg" style="${bgCrop(it.box,{w:Math.min(el.clientWidth||400,440)-36,h:220},S.photo.url)}"></div>`:`<div class="heroimg">${saved&&saved.crop&&saved.crop.startsWith('data:image/')?`<img src="${esc(saved.crop)}" alt="">`:''}</div>`;
+ const o=it.on,chip=(k,label,on,i)=>`<button class="chip" data-act="tog" data-k="${k}"${i!=null?` data-n="${i}"`:''} aria-pressed="${!!on}">${esc(label)}</button>`;
+ const chips=[it.brand&&chip('brand',it.brand,o.brand),it.colour&&chip('colour',it.colour,o.colour),it.material&&chip('material',it.material,o.material),it.fit&&chip('fit',it.fit,o.fit),...it.keywords.map((k,i)=>chip('kw',k,o.kw[i],i))].filter(Boolean).join('');
+ const links=shopLinks(it,S.tier),r=reg();
+ el.innerHTML=`<div class="shead"><span class="small mute">${num?'Piece '+num:'Saved piece'}</span><span class="row" style="gap:2px"><button class="iconbtn${sv?' on':''}" data-act="${fromScan?'saveD':'unsaveD'}" aria-label="${sv?'Remove from saved':'Save'}" aria-pressed="${sv}">${ico('heart',22,sv)}</button><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></span></div>
+ ${hero}
+ <h2>${esc(it.name)}</h2>
+ <p class="meta">${esc(it.category)}${it.details?' · '+esc(it.details):''}</p>
+ <span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Distinctive piece: an exact match is likely':'Common style: expect close lookalikes'}</span>
+ ${chips?`<div class="sec"><p class="lab">Refine the search. Tap to include or drop details.</p><div class="row" style="gap:8px">${chips}</div></div>`:''}
+ <div class="sec"><p class="lab">Search text</p><div class="qrow"><input type="text" id="qIn" value="${esc(query(it,'best'))}" aria-label="Search text"><button class="iconbtn" data-act="copyQ" aria-label="Copy search text">${ico('copy',20)}</button></div>${it.custom?'<button class="chip" data-act="resetQ" style="margin-top:8px">Reset to suggested</button>':''}</div>
+ <div class="sec"><div class="seg" role="group" aria-label="Where to shop">${[['best','Best match'],['less','For less'],['used','Pre-loved']].map(([k,l])=>`<button data-act="tier" data-t="${k}" aria-pressed="${S.tier===k}">${l}</button>`).join('')}</div>
+ <div class="row" style="margin-top:10px;justify-content:space-between"><span class="small mute">Price: <b style="color:var(--ink)">${esc(rangeText())}</b> · ${links.length} shop${links.length===1?'':'s'}</span><button class="chip" data-act="toSettings">Price & shops</button></div>
+ <div class="shops">${links.length?links.map(l=>`<a class="shop" href="${esc(l.u)}" target="_blank" rel="noopener"><span class="lg">${esc(l.n[0])}</span><span>${esc(l.n)}<small>${esc(l.host)}${l.pf?' · price filter on':''}${l.site?' · via Google':''}</small></span>${ico('arrow',18)}</a>`).join(''):`<div class="empty" style="padding:20px">No ${S.tier==='used'?'pre-loved':S.tier==='less'?'budget':''} shops are switched on. <button class="chip" data-act="toSettings" style="margin-top:8px">Manage shops</button></div>`}</div>
+ <p class="small mute" style="margin-top:10px">Searching for “${esc(query(it,S.tier))}” in ${esc(r.label)}. Price filters apply where a shop supports them.</p></div>
+ ${fromScan?`<div class="sec row" style="justify-content:space-between"><button class="btn sm ghost danger" data-act="remove">${ico('trash',18)}Not right? Remove</button></div>`:''}`;
+}
+
+/* ---------- actions ---------- */
+async function toggleSave(it){const ex=savedFor(it);if(ex){await unsave(ex.id);return}
+ let crop='';try{crop=cropCanvas(it.box,240).toDataURL('image/jpeg',0.8)}catch(e){}
+ const {on,custom,...base}=it,o={id:(S.scanId||'demo')+'-'+it.id,src:it.id,t:Date.now(),region:S.region,crop,it:base};
+ S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast('Saved');await Store.put('saved',o)}
+async function unsave(id){S.saved=S.saved.filter(s=>s.id!==id);renderPrefsBtn();renderScan();renderSaved();toast('Removed from saved');await Store.del('saved',id)}
+function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(msg),()=>toast('Couldn\'t copy'))}catch(e){toast('Couldn\'t copy')}}
+async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.region,dept:S.dept,price:S.price,shops:S.shops})}
+function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.toLowerCase();
+ const seg=(act,cur,opts)=>`<div class="seg" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${cur===v}">${esc(l)}</button>`).join('')}</div>`;
+ const pct=v=>v/r.cap*100;
+ $('#setBody').innerHTML=`
+ <div class="setcard"><h2>Country</h2><p class="small mute">Sets the shops, currency and the language of search terms.</p>${seg('setRegion',S.region,Object.entries(R).map(([k,v])=>[k,v.label+' '+v.cur]))}</div>
+ <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}</div>
+ <div class="setcard"><div class="row" style="justify-content:space-between"><h2>Price range</h2><b id="rangeOut" class="rangeout">${esc(rangeText())}</b></div>
+  <p class="small mute">Applied on shops that support a price filter: Google, Amazon, eBay, Vinted and Trendyol.</p>
+  <div class="dual" id="dual" style="--a:${pct(a)}%;--b:${pct(b)}%"><div class="track"></div><input type="range" id="pMin" min="0" max="${r.cap}" step="${r.step}" value="${a}" aria-label="Minimum price"><input type="range" id="pMax" min="0" max="${r.cap}" step="${r.step}" value="${b}" aria-label="Maximum price"></div>
+  <div class="row small mute" style="justify-content:space-between"><span>${esc(money(0))}</span><button class="chip" data-act="resetPrice">Any price</button><span>${esc(money(r.cap))}+</span></div></div>
+ <div class="setcard"><div class="row" style="justify-content:space-between"><h2>Shops</h2><span class="small mute">${on.size} of ${r.shops.length} on</span></div>
+  <p class="small mute">Choose which ${esc(r.label)} shops appear for each piece. Shops marked “via Google” open a Google search of that shop.</p>
+  <div class="row" style="gap:8px;margin:12px 0"><input type="text" id="shopQ" placeholder="Find a shop" value="${esc(S.shopFilter)}" style="flex:1 1 180px"><button class="chip" data-act="shopsAll">All on</button><button class="chip" data-act="shopsDef">Defaults</button><button class="chip" data-act="shopsNone">All off</button></div>
+  ${GROUPS.map(([gk,gl])=>{const list=r.shops.filter(s=>s.grp===gk&&(!f||s.n.toLowerCase().includes(f)||s.host.includes(f)));if(!list.length)return'';return `<p class="lab" style="margin-top:16px">${esc(gl)}</p><div class="shoplist">${list.map(s=>`<label class="shoprow"><span class="lg">${esc(s.n[0])}</span><span class="nm">${esc(s.n)}<small>${esc(s.host)}${s.u.startsWith('site:')?' · via Google':''}${s.price?' · price filter':''}${s.tiers.includes('less')&&s.grp!=='used'?' · in “For less”':''}</small></span><input type="checkbox" role="switch" class="sw" data-shop="${esc(s.id)}"${on.has(s.id)?' checked':''}></label>`).join('')}</div>`}).join('')||'<p class="mute">No shops match.</p>'}
+ </div>
+ <p class="small mute">${Store.db?'Your settings, saved pieces and scans are private to you and follow you across devices.':'Settings, saved pieces and scans are kept in this browser only.'}</p>`}
+function setShops(ids){S.shops[S.region]=[...ids];savePrefs();renderSettings();if(S.detail)renderDetail()}
+
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('[data-act],[data-view]');if(!t)return;
+ if(t.dataset.view){closeSheet();go(t.dataset.view);return}
+ const a=t.dataset.act,i=+t.dataset.i;
+ if(a==='save'||a==='unsave'||a==='delScan')e.stopPropagation();
+ switch(a){
+  case'demo':demo();break;
+  case'pick':if(S.items[i])openDetail('scan',S.items[i].id);break;
+  case'open':openDetail('scan',S.items[i].id);break;
+  case'save':toggleSave(S.items[i]);break;
+  case'saveD':{const it=detailItem();if(it)toggleSave(it);break}
+  case'unsaveD':{const id=S.detail.id;closeSheet();unsave(id);break}
+  case'unsave':unsave(t.dataset.id);break;
+  case'openSaved':openDetail('saved',t.dataset.id);break;
+  case'openScan':openScan(t.dataset.id);break;
+  case'delScan':S.scans=S.scans.filter(s=>s.id!==t.dataset.id);renderHistory();toast('Scan deleted');Store.del('scans',t.dataset.id);break;
+  case'clearHist':{const ids=S.scans.map(s=>s.id);S.scans=[];renderHistory();toast('History cleared');for(const id of ids)await Store.del('scans',id);break}
+  case'toScan':go('scan');break;
+  case'close':closeSheet();break;
+  case'tags':S.tags=!S.tags;renderScan();break;
+  case'draw':S.drawing=true;S.draft=null;S.sel=-1;renderScan();toast('Drag a box around the item');break;
+  case'drawCancel':S.drawing=false;S.draft=null;renderScan();break;
+  case'drawGo':identifyDraft();break;
+  case'new':S.photo=null;S.items=[];S.scanId=null;S.err='';closeSheet();renderScan();break;
+  case'filter':S.filter=t.dataset.c;S.sel=-1;renderScan();break;
+  case'copyList':copy(S.items.map((it,n)=>`${n+1}. ${it.name}: ${shopLinks(it,'best')[0]?.u||''}`).join('\n'),'Shopping list copied');break;
+  case'tog':{const it=detailItem();if(!it)break;const k=t.dataset.k;if(k==='kw')it.on.kw[+t.dataset.n]=!it.on.kw[+t.dataset.n];else it.on[k]=!it.on[k];it.custom=null;renderDetail();break}
+  case'tier':S.tier=t.dataset.t;renderDetail();break;
+  case'toSettings':closeSheet();go('settings');break;
+  case'setRegion':S.region=t.dataset.v;S.shopFilter='';savePrefs();renderSettings();renderScan();break;
+  case'setDept':S.dept=t.dataset.v;savePrefs();renderSettings();break;
+  case'resetPrice':S.price[S.region]=[0,reg().cap];savePrefs();renderSettings();break;
+  case'shopsAll':setShops(reg().shops.map(s=>s.id));break;
+  case'shopsNone':setShops([]);break;
+  case'shopsDef':setShops(reg().shops.filter(s=>s.def).map(s=>s.id));break;
+  case'copyQ':copy($('#qIn').value,'Search text copied');break;
+  case'resetQ':{const it=detailItem();if(it){it.custom=null;renderDetail()}break}
+  case'remove':{const it=detailItem();if(!it)break;S.items=S.items.filter(x=>x!==it);closeSheet();renderScan();toast('Item removed');saveScan();break}
+ }
+});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='pMin'||t.id==='pMax'){const r=reg(),mn=$('#pMin'),mx=$('#pMax');let a=+mn.value,b=+mx.value;if(a>b-r.step){if(t.id==='pMin'){a=b-r.step;mn.value=a}else{b=a+r.step;mx.value=b}}S.price[S.region]=[Math.max(0,a),Math.min(r.cap,b)];const d=$('#dual');d.style.setProperty('--a',a/r.cap*100+'%');d.style.setProperty('--b',b/r.cap*100+'%');$('#rangeOut').textContent=rangeText();renderPrefsBtn()}
+ if(t.id==='shopQ'){S.shopFilter=t.value;const pos=t.selectionStart;renderSettings();const n=$('#shopQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}});
+$('#scrim').addEventListener('click',closeSheet);
+$('#prefsBtn').addEventListener('click',()=>{closeSheet();go('settings')});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='qIn'){const it=detailItem();if(it){it.custom=t.value.trim()||null;renderDetail()}}
+ if(t.dataset.shop){const on=enabled();t.checked?on.add(t.dataset.shop):on.delete(t.dataset.shop);setShops(on)}
+ if(t.id==='pMin'||t.id==='pMax')savePrefs();
+ if(t.id==='camIn'||t.id==='fileIn'){const f=t.files[0];t.value='';if(f)startScan(f)}
+});
+const dz=$('#drop');
+['dragenter','dragover'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)startScan(f)});
+document.addEventListener('paste',e=>{if(e.target.matches('input,textarea'))return;const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();startScan(f)}});
+
+/* draw a box for a missed item */
+const fr=$('#frame');let start=null;
+const pt=e=>{const r=fr.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+fr.addEventListener('pointerdown',e=>{if(!S.drawing)return;e.preventDefault();start=pt(e);fr.setPointerCapture(e.pointerId)});
+fr.addEventListener('pointermove',e=>{if(!S.drawing||!start)return;const p=pt(e);S.draft=[Math.min(start[0],p[0]),Math.min(start[1],p[1]),Math.abs(p[0]-start[0]),Math.abs(p[1]-start[1])];const d=$('#draft'),b=S.draft;d.hidden=false;d.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${b[2]*100}%;height:${b[3]*100}%`});
+fr.addEventListener('pointerup',()=>{if(!S.drawing)return;start=null;if(S.draft&&(S.draft[2]<0.03||S.draft[3]<0.03))S.draft=null;$('#drawMsg').textContent=S.draft?'Happy with the box? Find it, or drag again.':'Drag a box around the missed item.';renderScan()});
+
+/* ---------- boot ---------- */
+$('#heroImg').src=DEMO_URL;
+go('scan');renderPrefsBtn();
+(async()=>{
+ if(!window.claude||!claude.use){
+  /* hosted outside claude.ai: use this site's own /api/scan endpoint */
+  if(/^https?:$/.test(location.protocol)){
+   const toB64=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(b)});
+   const remote=async(prompt,o={})=>{const image=o.images&&o.images[0]?await toB64(o.images[0]):null;
+    const r=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,image})});
+    if(!r.ok)throw{code:r.status===429?'rate_limited':'error',message:'HTTP '+r.status};return{text:(await r.json()).text||''}};
+   AI=remote;AIimg=true;
+  }
+  renderSaved();return}
+ try{AI=await claude.use('sample');if(AI&&AI.limits){const l=await AI.limits();AIimg=!!(l&&l.images)}}catch(e){AI=null}
+ await Store.init();
+ const p=await Store.prefs();if(p&&R[p.region])S.region=p.region;if(p&&['','women','men'].includes(p.dept))S.dept=p.dept||'';if(p&&p.price&&typeof p.price==='object')S.price=p.price;if(p&&p.shops&&typeof p.shops==='object')for(const k of Object.keys(R))if(Array.isArray(p.shops[k]))S.shops[k]=p.shops[k].map(String);
+ const [sv,sc]=await Promise.all([Store.list('saved'),Store.list('scans')]);
+ S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.scans=(sc||[]).filter(s=>s&&s.img);
+ renderPrefsBtn();renderSaved();renderHistory();
+})();
+}
+</script>
+</body>
+</html>
