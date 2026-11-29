@@ -67,9 +67,20 @@ main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
 .tags.off .tag:not(.on){opacity:0;pointer-events:none}
 .hl{position:absolute;border:2px solid #fff;border-radius:8px;box-shadow:0 0 0 2px var(--acc),0 0 0 9999px #0004;pointer-events:none}
 .draft{position:absolute;border:2px dashed #fff;background:#ffffff22;box-shadow:0 0 0 2px var(--acc);border-radius:6px;pointer-events:none}
-.scanline{position:absolute;left:0;right:0;height:3px;background:var(--acc);box-shadow:0 0 18px 4px var(--acc);top:0;animation:sweep 1.8s ease-in-out infinite alternate}
-@keyframes sweep{to{top:calc(100% - 3px)}}
-.busy{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 16px;font:600 14px/1.4 Inter;box-shadow:0 4px 16px #0003;white-space:nowrap}
+.scanfx{position:absolute;inset:0;overflow:hidden;border-radius:12px;pointer-events:none;background:#0000002e;animation:dim 1.6s ease-in-out infinite alternate}
+.scanfx i{position:absolute;left:0;right:0;top:-30%;height:30%;background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--acc) 30%,transparent) 80%,var(--acc) 98%,#fff);will-change:transform;animation:sweep 1.7s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes sweep{to{transform:translateY(433%)}}
+@keyframes dim{to{background:#00000014}}
+.corner{position:absolute;width:26px;height:26px;border:3px solid #fff;pointer-events:none;filter:drop-shadow(0 1px 3px #0006)}
+.corner.a{top:10px;left:10px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}.corner.b{top:10px;right:10px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.corner.c{bottom:10px;left:10px;border-right:0;border-top:0;border-radius:0 0 0 8px}.corner.d{bottom:10px;right:10px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.busy{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 16px 8px 12px;font:600 14px/1.4 Inter,sans-serif;box-shadow:0 4px 16px #0003;white-space:nowrap;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px)}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc);animation:rot .8s linear infinite;flex:none}
+.spin.lg{width:44px;height:44px;border-width:4px}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes pulse{to{opacity:.45}}
+.prep{display:grid;justify-items:center;align-content:center;gap:10px;min-height:min(62vh,520px);width:100%;text-align:center;border-radius:12px;background:linear-gradient(110deg,var(--panel) 30%,var(--line) 50%,var(--panel) 70%);background-size:250% 100%;animation:sh 1.4s linear infinite}
+.prep b{font-size:16px}
 .stagebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .note{border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px;background:var(--soft)}
 .note.err{background:var(--soft);color:var(--ink)}
@@ -125,7 +136,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font-size:14px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 .toast.show{opacity:1}
 @media(min-width:900px){.toast{bottom:28px}}
-@media(prefers-reduced-motion:reduce){.scanline,.skel{animation:none}.sheet{animation:none}.tag{transition:none}}
+@media(prefers-reduced-motion:reduce){.scanfx i{animation:none;display:none}.scanfx{animation:pulse 1.2s ease-in-out infinite alternate}.prep{animation:none}.skel{animation:pulse 1.2s ease-in-out infinite alternate}.sheet{animation:none}.tag{transition:none}}
 [hidden]{display:none!important}
 .setwrap{display:grid;gap:14px;max-width:720px}
 .setcard{background:var(--panel);border-radius:20px;padding:18px}
@@ -191,12 +202,13 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
       <div class="res">
         <div class="stagecol">
           <div class="stage">
+            <div class="prep" id="prep" hidden role="status"><span class="spin lg"></span><b>Preparing your photo…</b><span class="small mute">Resizing it for a fast scan</span></div>
             <div class="frame" id="frame">
               <img id="photo" alt="Your outfit photo">
               <div id="hl"></div>
               <div class="tags" id="tags"></div>
               <div class="draft" id="draft" hidden></div>
-              <div id="busy" hidden><div class="scanline"></div><div class="busy" id="busyText">Finding garments…</div></div>
+              <div id="busy" hidden><div class="scanfx"><i></i></div><span class="corner a"></span><span class="corner b"></span><span class="corner c"></span><span class="corner d"></span><div class="busy" role="status"><span class="spin"></span><span id="busyText">Finding garments…</span></div></div>
             </div>
           </div>
           <div class="drawbar" id="drawbar" hidden>
@@ -398,18 +410,21 @@ function aiError(e){const c=e&&e.code;return c==='not_granted'?'Photo analysis n
 async function setPhoto(url){const img=await loadImg(url);S.photo={url,img,w:img.naturalWidth,h:img.naturalHeight};$('#photo').src=url}
 async function startScan(file){
  if(!file||!file.type||!file.type.startsWith('image/')){toast('Choose an image file');return}
- closeSheet();go('scan');
- const blob=await toJpeg(file).catch(()=>null);if(!blob){toast('Couldn\'t read that image');return}
+ closeSheet();S.preparing=true;S.busy=false;S.items=[];S.err='';go('scan');
+ await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
+ const blob=await toJpeg(file).catch(()=>null);if(!blob){S.preparing=false;renderScan();toast('Couldn\'t read that image. Try a JPEG or PNG.');return}
  S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.lang=reg().lang;S.drawing=false;
- await setPhoto(URL.createObjectURL(blob));
+ await setPhoto(URL.createObjectURL(blob)).catch(()=>{});S.preparing=false;
+ if(!S.photo){renderScan();toast('Couldn\'t open that image');return}
  if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapFit on claude.ai while signed in, or try the sample outfit.';renderScan();return}
  S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();
+ const steps=[[5000,'Reading colours and fabrics…'],[11000,'Writing shop searches…'],[20000,'Almost there…']].map(([ms,t])=>setTimeout(()=>{if(S.busy)$('#busyText').textContent=t},ms));
  try{const v=await ask(scanPrompt(),blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));
   S.faces=(Array.isArray(v.faces)?v.faces:[]).filter(f=>Array.isArray(f)&&f.length===4).map(f=>f.map(n=>Math.min(1,Math.max(0,+n||0))));
   S.quality=['blurry','dark','cropped','no_person'].includes(v.quality)?v.quality:'good';
   if(S.items.length)saveScan();
  }catch(e){S.err=aiError(e)}
- S.busy=false;renderScan();
+ steps.forEach(clearTimeout);S.busy=false;renderScan();
 }
 async function demo(){closeSheet();go('scan');S.scanId=null;S.err='';S.quality='good';S.faces=[];S.lang='English';S.drawing=false;await setPhoto(DEMO_URL);S.items=DEMO.map(x=>norm(x,null,'English'));S.sel=-1;S.filter='all';renderScan();toast('Sample outfit loaded')}
 async function saveScan(){if(!S.scanId||!S.photo)return;let img;try{img=historyImage()}catch(e){return}
@@ -429,7 +444,9 @@ function savedFor(it){return S.saved.find(s=>s.src===it.id)}
 function visibleItems(){return S.items.map((it,i)=>({it,i})).filter(({it})=>S.filter==='all'||it.category===S.filter)}
 function renderScan(){
  const has=!!S.photo&&(S.items.length||S.busy||S.err||S.scanId!==undefined);
- $('#scanEmpty').hidden=!!S.photo;$('#scanRes').hidden=!S.photo;if(!S.photo)return;
+ const show=!!S.photo||!!S.preparing;$('#scanEmpty').hidden=show;$('#scanRes').hidden=!show;$('#prep').hidden=!S.preparing;$('#frame').hidden=!!S.preparing;
+ if(S.preparing){$('#stagebar').hidden=true;$('#drawbar').hidden=true;$('#notes').innerHTML='';$('#count').textContent='Preparing photo';$('#copyBtn').hidden=true;$('#filters').hidden=true;$('#items').innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';return}
+ if(!S.photo)return;
  const fr=$('#frame');fr.classList.toggle('draw',S.drawing);
  $('#busy').hidden=!S.busy;if(S.busy&&!S.drawing)$('#busyText').textContent=$('#busyText').textContent||'Finding garments…';
  $('#drawbar').hidden=!S.drawing;$('#stagebar').hidden=S.drawing||S.busy;$('#drawGo').disabled=!S.draft;
@@ -537,7 +554,7 @@ document.addEventListener('click',async e=>{
   case'draw':S.drawing=true;S.draft=null;S.sel=-1;renderScan();toast('Drag a box around the item');break;
   case'drawCancel':S.drawing=false;S.draft=null;renderScan();break;
   case'drawGo':identifyDraft();break;
-  case'new':S.photo=null;S.items=[];S.scanId=null;S.err='';closeSheet();renderScan();break;
+  case'new':S.preparing=false;S.photo=null;S.items=[];S.scanId=null;S.err='';closeSheet();renderScan();break;
   case'filter':S.filter=t.dataset.c;S.sel=-1;renderScan();break;
   case'copyList':copy(S.items.map((it,n)=>`${n+1}. ${it.name}: ${shopLinks(it,'best')[0]?.u||''}`).join('\n'),'Shopping list copied');break;
   case'tog':{const it=detailItem();if(!it)break;const k=t.dataset.k;if(k==='kw')it.on.kw[+t.dataset.n]=!it.on.kw[+t.dataset.n];else it.on[k]=!it.on[k];it.custom=null;renderDetail();break}
