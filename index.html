@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SnapFit</title>
+<title>SnapSteal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -21,8 +21,16 @@ h1{font-size:clamp(32px,5vw,48px)}h2{font-size:24px}h3{margin:0;font-size:16px;l
 button{font:inherit;color:inherit}
 .i{flex:none;display:block}.fill path{fill:currentColor}
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;display:flex;align-items:center;gap:14px}
-.logo{font:24px "DM Serif Display",serif;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo{font:24px/1 "DM Serif Display",serif;display:flex;align-items:center;gap:8px;margin-right:auto;white-space:nowrap}
 .logo i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.logo .wm{display:inline-flex;align-items:flex-end}
+.tick{display:inline-block;height:1.15em;overflow:hidden;position:relative;color:var(--acc)}
+.tick .tw{display:flex;flex-direction:column;animation:tick 6s infinite}
+.tick .tw span{display:block;height:1.15em;line-height:1.15em}
+@keyframes tick{0%,40%{transform:translateY(0)}50%,90%{transform:translateY(-1.15em)}100%{transform:translateY(-2.3em)}}
+.tick .tw{animation-timing-function:cubic-bezier(.7,0,.3,1)}
+.logo:hover .tw{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.tick .tw{animation:none}}
 .tabs{display:flex;gap:4px}
 .tab{border:0;background:none;min-height:44px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--mute);display:flex;align-items:center;gap:6px}
 .tab[aria-current=page]{color:var(--ink);background:var(--panel)}
@@ -163,7 +171,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 </head>
 <body>
 <header class="top">
-  <div class="logo"><i></i>SnapFit</div>
+  <div class="logo" role="img" aria-label="SnapSteal"><i></i><span class="wm" aria-hidden="true">Snap<span class="tick"><span class="tw"><span>Steal</span><span>Style</span><span>Steal</span></span></span></span></div>
   <nav class="tabs" aria-label="Sections">
     <button class="tab" data-view="scan">Scan</button>
     <button class="tab" data-view="saved">Saved <b id="savedN" hidden></b></button>
@@ -179,7 +187,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
       <div class="hero drop" id="drop">
         <div>
           <h1>Snap an outfit. Shop every piece.</h1>
-          <p>Take a photo, upload one or paste a screenshot. SnapFit tags each garment and finds where to buy it, plus cheaper and second-hand options.</p>
+          <p>Take a photo, upload one or paste a screenshot. SnapSteal tags each garment and finds where to buy it, plus cheaper and second-hand options.</p>
           <div class="acts">
             <label class="btn acc" for="camIn"><span id="ic-cam"></span>Take a photo</label>
             <label class="btn ghost" for="fileIn"><span id="ic-up"></span>Upload photo or screenshot</label>
@@ -416,7 +424,7 @@ async function startScan(file){
  S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.lang=reg().lang;S.drawing=false;
  await setPhoto(URL.createObjectURL(blob)).catch(()=>{});S.preparing=false;
  if(!S.photo){renderScan();toast('Couldn\'t open that image');return}
- if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapFit on claude.ai while signed in, or try the sample outfit.';renderScan();return}
+ if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapSteal on claude.ai while signed in, or try the sample outfit.';renderScan();return}
  S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();
  const steps=[[5000,'Reading colours and fabrics…'],[11000,'Writing shop searches…'],[20000,'Almost there…']].map(([ms,t])=>setTimeout(()=>{if(S.busy)$('#busyText').textContent=t},ms));
  try{const v=await ask(scanPrompt(),blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));

@@ -1,6 +1,6 @@
-# SnapFit
+# SnapSteal
 
-Snap an outfit, shop every piece. Upload a photo or screenshot; SnapFit tags each garment and gives shop searches for the best match, cheaper lookalikes and pre-loved options in the UK or Türkiye.
+Snap an outfit, shop every piece. Upload a photo or screenshot; SnapSteal tags each garment and gives shop searches for the best match, cheaper lookalikes and pre-loved options in the UK or Türkiye.
 
 ## Structure
 - `index.html` – the whole app (no build step)
