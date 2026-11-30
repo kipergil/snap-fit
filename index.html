@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SnapFit</title>
+<title>SnapSteal</title>
+<meta name="description" content="See it. Snap it. Steal the look. Snap any outfit and SnapSteal tags every piece, with the closest match, cheaper lookalikes and pre-loved finds at UK and Turkish shops.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -21,8 +22,16 @@ h1{font-size:clamp(32px,5vw,48px)}h2{font-size:24px}h3{margin:0;font-size:16px;l
 button{font:inherit;color:inherit}
 .i{flex:none;display:block}.fill path{fill:currentColor}
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;display:flex;align-items:center;gap:14px}
-.logo{font:24px "DM Serif Display",serif;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo{font:24px/1 "DM Serif Display",serif;display:flex;align-items:center;gap:8px;margin-right:auto;white-space:nowrap}
 .logo i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.logo .wm{display:inline-flex;align-items:flex-end}.logo .sn{display:block;height:1.15em;line-height:1.15em}
+.tick{display:inline-block;height:1.15em;overflow:hidden;position:relative;color:var(--acc)}
+.tick .tw{display:flex;flex-direction:column;animation:tick 6s infinite}
+.tick .tw span{display:block;height:1.15em;line-height:1.15em}
+@keyframes tick{0%,40%{transform:translateY(0)}50%,90%{transform:translateY(-1.15em)}100%{transform:translateY(-2.3em)}}
+.tick .tw{animation-timing-function:cubic-bezier(.7,0,.3,1)}
+.logo:hover .tw{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.tick .tw{animation:none}#heroTags .tag{animation:none}}
 .tabs{display:flex;gap:4px}
 .tab{border:0;background:none;min-height:44px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--mute);display:flex;align-items:center;gap:6px}
 .tab[aria-current=page]{color:var(--ink);background:var(--panel)}
@@ -46,13 +55,18 @@ main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
 .hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:clamp(20px,4vw,48px);align-items:center;background:var(--panel);border-radius:24px;padding:clamp(22px,4vw,48px)}
 .hero p{color:var(--mute);margin:12px 0 22px;max-width:46ch}
 .hero .acts{display:grid;gap:10px;max-width:380px}
-.hero .fig{position:relative;justify-self:center;width:min(280px,100%);aspect-ratio:2/3;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px #0002}
+.figwrap{position:relative;justify-self:center;width:min(300px,100%);padding-bottom:54px}
+.hero .fig{position:relative;width:100%;aspect-ratio:2/3;border-radius:20px;overflow:hidden;box-shadow:0 18px 40px #0002}
+#heroTags .tag{pointer-events:none;animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(0);opacity:0}}
+.hchip{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--bg);color:var(--ink);border-radius:16px;padding:10px 14px;box-shadow:0 10px 30px #0003;white-space:nowrap;font-size:14px}
+.hchip .num{position:static;flex:none}.hchip b{display:block;line-height:1.2}.hchip small{color:var(--mute);font-size:12px}
 .hero .fig img{width:100%;height:100%;display:block}
 .drop.over{outline:3px dashed var(--acc);outline-offset:6px}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
 .steps div{background:var(--panel);border-radius:16px;padding:14px 16px;font-size:14px}
 .steps b{display:block;font-size:13px;color:var(--acc)}
-@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.hero .fig{width:160px;grid-row:1}.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.figwrap{width:220px;grid-row:1}.steps{grid-template-columns:minmax(0,1fr)}}
 /* results */
 .res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
 @media(max-width:899px){.res{grid-template-columns:minmax(0,1fr)}}
@@ -163,7 +177,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 </head>
 <body>
 <header class="top">
-  <div class="logo"><i></i>SnapFit</div>
+  <div class="logo" role="img" aria-label="SnapSteal"><i></i><span class="wm" aria-hidden="true"><span class="sn">Snap</span><span class="tick"><span class="tw"><span>Steal</span><span>Style</span><span>Steal</span></span></span></span></div>
   <nav class="tabs" aria-label="Sections">
     <button class="tab" data-view="scan">Scan</button>
     <button class="tab" data-view="saved">Saved <b id="savedN" hidden></b></button>
@@ -178,21 +192,24 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
     <div id="scanEmpty">
       <div class="hero drop" id="drop">
         <div>
-          <h1>Snap an outfit. Shop every piece.</h1>
-          <p>Take a photo, upload one or paste a screenshot. SnapFit tags each garment and finds where to buy it, plus cheaper and second-hand options.</p>
+          <h1>See it. Snap it. Steal the look.</h1>
+          <p>Spotted an outfit you love, on the street, on Instagram or on TV? Snap it or drop in a screenshot. SnapSteal tags every piece and shows you where to buy it: the closest match, cheaper lookalikes and pre-loved finds, from shops you trust.</p>
           <div class="acts">
             <label class="btn acc" for="camIn"><span id="ic-cam"></span>Take a photo</label>
             <label class="btn ghost" for="fileIn"><span id="ic-up"></span>Upload photo or screenshot</label>
             <button class="btn ghost" data-act="demo" type="button">Try a sample outfit</button>
           </div>
-          <p class="small" style="margin:14px 0 0">Tip: you can also drag a photo here or paste with Ctrl/⌘+V.</p>
+          <p class="small" style="margin:14px 0 0">Works with photos, screenshots and saved images. Drag one in, or paste with Ctrl/⌘+V.</p>
         </div>
-        <div class="fig"><img id="heroImg" alt="Sample outfit: camel trench coat, white tee, blue jeans, white trainers"></div>
+        <div class="figwrap">
+          <div class="fig"><img id="heroImg" alt="Illustration of a woman in a camel trench coat, cream knit top, wide-leg jeans and white trainers, with each piece tagged by number"><div id="heroTags" aria-hidden="true"></div></div>
+          <div class="hchip" aria-hidden="true"><span class="num">1</span><span><b>Camel trench coat</b><small>Best match · For less · Pre-loved</small></span></div>
+        </div>
       </div>
       <div class="steps">
-        <div><b>1. Snap</b>Any photo works, even a screenshot from Instagram or TikTok.</div>
-        <div><b>2. Tap a tag</b>Each garment gets a number. Fine-tune colour, fabric and fit.</div>
-        <div><b>3. Shop or save</b>Best match, cheaper lookalikes or pre-loved, at shops in your country.</div>
+        <div><b>1. Snap or screenshot</b>Street style, a TikTok, a red-carpet look. Any outfit photo works.</div>
+        <div><b>2. Every piece, tagged</b>Coat, top, jeans, bag, shoes: each gets a number. Tap one to fine-tune colour, fabric and fit.</div>
+        <div><b>3. Steal the look</b>Shop the closest match, find it for less, or go pre-loved, at the UK or Turkish shops you choose.</div>
       </div>
       <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
       <input id="fileIn" type="file" accept="image/*" hidden>
@@ -332,14 +349,14 @@ const R={
 for(const r of Object.values(R))for(const s of r.shops){if(!s.tiers)s.tiers=s.grp==='used'?['used']:s.cheap?['best','less']:['best'];s.host=s.u.startsWith('site:')?s.u.slice(5):s.u.replace(/^https:\/\/(www2?\.)?/,'').split('/')[0]}
 
 /* ---------- demo ---------- */
-const DEMO_SVG=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ece6de"/><stop offset="1" stop-color="#d2c8bb"/></linearGradient></defs><rect width="600" height="900" fill="url(#g)"/><ellipse cx="300" cy="868" rx="170" ry="16" fill="#0002"/><circle cx="300" cy="112" r="52" fill="#c99a78"/><path d="M248 96q52-70 104 0q-6-48-52-50q-46 2-52 50z" fill="#2b1d16"/><rect x="282" y="158" width="36" height="26" fill="#c99a78"/><path d="M232 190h136l20 290h-176z" fill="#f7f5f0"/><path d="M200 180q100-30 200 0l40 330q-30 20-60 10l-10-250-10 290h-160l-10-290-10 250q-30 10-60-10z" fill="#b8875a"/><path d="M262 180l38 120 38-120" fill="#f7f5f0"/><path d="M300 300v260" stroke="#8f6540" stroke-width="3"/><circle cx="286" cy="350" r="6" fill="#5a3d24"/><circle cx="286" cy="410" r="6" fill="#5a3d24"/><circle cx="314" cy="350" r="6" fill="#5a3d24"/><circle cx="314" cy="410" r="6" fill="#5a3d24"/><rect x="226" y="440" width="148" height="12" fill="#8f6540"/><path d="M372 200l-120 240" stroke="#1b1b1b" stroke-width="6"/><rect x="226" y="430" width="72" height="56" rx="10" fill="#1b1b1b"/><path d="M240 560h120l6 270h-54l-12-220-12 220h-54z" fill="#3e5f8a"/><path d="M240 560h120v22h-120z" fill="#344f74"/><path d="M226 830h68v28h-80q-6-20 12-28z" fill="#fafafa"/><path d="M306 830h68q18 8 12 28h-80z" fill="#fafafa"/><path d="M214 852h80M306 852h80" stroke="#d6d6d6" stroke-width="6"/></svg>`;
+const DEMO_SVG=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e9e1"/><stop offset="1" stop-color="#e3cdbf"/></linearGradient><linearGradient id="ct" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c38f5c"/><stop offset=".5" stop-color="#d19f6c"/><stop offset="1" stop-color="#b17c4b"/></linearGradient><linearGradient id="jn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#557aac"/><stop offset=".5" stop-color="#6589ba"/><stop offset="1" stop-color="#40628f"/></linearGradient><radialGradient id="sk" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ebbd9c"/><stop offset="1" stop-color="#d3a07e"/></radialGradient><linearGradient id="hr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2c1d"/><stop offset="1" stop-color="#2c1a11"/></linearGradient></defs><rect width="600" height="900" fill="url(#bg)"/><path d="M110 900V330a190 190 0 0 1 380 0v570z" fill="#fff" opacity=".42"/><ellipse cx="300" cy="868" rx="150" ry="13" fill="#5a3a2a" opacity=".16"/><path d="M254 104Q250 52 300 46q50 6 46 58q12 90 30 196q-36 14-76 10q-40 4-76-10q18-106 30-196z" fill="url(#hr)"/><path d="M285 156h30v42q-15 9-30 0z" fill="#cf9d7b"/><path d="M246 196q54-12 108 0l6 248H240z" fill="#f5efe5"/><path d="M262 230h76M258 270h84M256 310h88M254 350h92M252 390h96" stroke="#e7dfd2" stroke-width="2"/><path d="M282 192q18 16 36 0" stroke="#e2d9cb" stroke-width="5" fill="none"/><path d="M240 432h120l16 404h-70l-6-312-6 312h-70z" fill="url(#jn)"/><rect x="240" y="432" width="120" height="15" fill="#3e5f8c"/><path d="M300 447v74" stroke="#33527d" stroke-width="2"/><path d="M262 450q8 20 30 22M338 450q-8 20-30 22" stroke="#7d9cc6" stroke-width="2" fill="none" opacity=".7"/><path d="M220 836h78v20q0 8-8 8h-78q-6-14 8-28z" fill="#fcfcfc"/><path d="M302 836h78q14 14 8 28h-78q-8 0-8-8z" fill="#fcfcfc"/><path d="M212 861h86M302 861h86" stroke="#d6d6d6" stroke-width="5"/><path d="M288 196l-36-4q-38 6-48 38l-14 424 74 10 4-332z" fill="url(#ct)"/><path d="M312 196l36-4q38 6 48 38l14 424-74 10-4-332z" fill="url(#ct)"/><path d="M206 228q-18 12-22 74l-8 168q18 12 36 0l12-168z" fill="#b8865a"/><path d="M394 228q18 12 22 74l8 168q-18 12-36 0l-12-168z" fill="#b8865a"/><path d="M288 196l-20 136-18-84 12-50z" fill="#a8744a"/><path d="M312 196l20 136 18-84-12-50z" fill="#a8744a"/><path d="M206 438l58 4" stroke="#9a6a40" stroke-width="9" stroke-linecap="round"/><path d="M232 442l-10 74M242 442l6 66" stroke="#9a6a40" stroke-width="8" stroke-linecap="round"/><circle cx="356" cy="304" r="5" fill="#6b4527"/><circle cx="358" cy="364" r="5" fill="#6b4527"/><ellipse cx="194" cy="482" rx="12" ry="15" fill="url(#sk)"/><ellipse cx="406" cy="482" rx="12" ry="15" fill="url(#sk)"/><path d="M258 198l146 248" stroke="#1d1d20" stroke-width="5"/><rect x="378" y="440" width="66" height="54" rx="11" fill="#1d1d20"/><path d="M378 452q33 20 66 0v-3q0-9-9-9h-48q-9 0-9 9z" fill="#2e2e33"/><circle cx="411" cy="463" r="4" fill="#d9ad52"/><ellipse cx="300" cy="116" rx="36" ry="46" fill="url(#sk)"/><path d="M264 110q2-46 40-46q34 2 34 40q-14-22-38-22q-22 2-36 28z" fill="url(#hr)"/><path d="M265 100q-12 56-2 108q-16-34-12-86z" fill="url(#hr)"/><path d="M336 98q12 56 4 112q16-36 10-90z" fill="url(#hr)"/><path d="M282 106q8-5 15 0M304 106q8-5 15 0" stroke="#4a2c1d" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M283 117q7 5 13 0M305 117q7 5 13 0" stroke="#2b1a12" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M300 121q-4 10 2 13" stroke="#b47f64" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M290 141q10 7 20 0q-10 4-20 0z" fill="#b4505a"/><circle cx="281" cy="131" r="7" fill="#e58f8a" opacity=".22"/><circle cx="319" cy="131" r="7" fill="#e58f8a" opacity=".22"/><circle cx="265" cy="133" r="5" fill="none" stroke="#d6a74a" stroke-width="2"/><circle cx="335" cy="133" r="5" fill="none" stroke="#d6a74a" stroke-width="2"/></svg>`;
 const DEMO_URL='data:image/svg+xml;charset=utf-8,'+enc(DEMO_SVG);
 const DEMO=[
- {name:'Camel belted trench coat',category:'outerwear',noun:'trench coat',colour:'camel',material:'cotton gabardine',fit:'knee length',keywords:['belted','single-breasted'],brand:null,match:'common',details:'Notch lapels, dark buttons, tie belt',box:[0.27,0.19,0.46,0.42]},
- {name:'White crew-neck T-shirt',category:'top',noun:'t-shirt',colour:'white',material:'cotton',fit:'relaxed',keywords:['crew neck'],brand:null,match:'common',details:'Plain jersey tee',box:[0.42,0.21,0.16,0.13]},
- {name:'Black leather crossbody bag',category:'bag',noun:'crossbody bag',colour:'black',material:'leather',fit:'small',keywords:['structured'],brand:null,match:'common',details:'Thin strap worn across the body',box:[0.37,0.47,0.13,0.08]},
- {name:'Mid-blue straight-leg jeans',category:'bottom',noun:'jeans',colour:'mid blue',material:'denim',fit:'straight leg',keywords:['high rise'],brand:null,match:'common',details:'Full length, clean wash',box:[0.39,0.62,0.22,0.3]},
- {name:'White leather trainers',category:'shoes',noun:'trainers',colour:'white',material:'leather',fit:'low top',keywords:['minimal'],brand:null,match:'common',details:'Clean minimal sneaker',box:[0.34,0.91,0.32,0.06]}
+ {name:'Camel trench coat',category:'outerwear',noun:'trench coat',colour:'camel',material:'cotton gabardine',fit:'midi length',keywords:['open front','tie belt'],brand:null,match:'common',details:'Notch lapels, dark buttons, loose belt',box:[0.317,0.211,0.367,0.522],pt:[0.375,0.42]},
+ {name:'Cream ribbed knit top',category:'top',noun:'knit top',colour:'cream',material:'ribbed knit',fit:'fitted',keywords:['crew neck'],brand:null,match:'common',details:'Fine rib, long body',box:[0.41,0.211,0.18,0.278],pt:[0.5,0.32]},
+ {name:'Black leather shoulder bag',category:'bag',noun:'shoulder bag',colour:'black',material:'leather',fit:'small',keywords:['gold clasp','crossbody'],brand:null,match:'common',details:'Flap front, gold clasp, long strap',box:[0.63,0.489,0.11,0.06]},
+ {name:'Mid-blue wide-leg jeans',category:'bottom',noun:'wide leg jeans',colour:'mid blue',material:'denim',fit:'high rise',keywords:['full length'],brand:null,match:'common',details:'Clean wash, full length',box:[0.377,0.478,0.247,0.451],pt:[0.5,0.76]},
+ {name:'White leather trainers',category:'shoes',noun:'trainers',colour:'white',material:'leather',fit:'low top',keywords:['minimal'],brand:null,match:'common',details:'Clean minimal sneaker',box:[0.347,0.929,0.307,0.033]}
 ];
 
 /* ---------- state ---------- */
@@ -382,7 +399,7 @@ function bgCrop(b,T,url){const W=S.photo?S.photo.w:600,H=S.photo?S.photo.h:900,b
 /* ---------- query building ---------- */
 function norm(x,box,lang){const kw=Array.isArray(x.keywords)?x.keywords.slice(0,3).map(String):[];
  return{id:x.id?String(x.id):uid(),name:String(x.name||x.noun||'Item'),category:String(x.category||'accessory').toLowerCase(),noun:String(x.noun||x.name||''),colour:x.colour?String(x.colour):'',material:x.material?String(x.material):'',fit:x.fit?String(x.fit):'',keywords:kw,brand:x.brand&&x.brand!=='null'?String(x.brand):null,match:x.match==='distinctive'?'distinctive':'common',details:x.details?String(x.details):'',
-  box:(box||x.box||[0,0,1,1]).slice(0,4).map(n=>Math.min(1,Math.max(0,+n||0))),lang:lang||S.lang,on:{brand:true,colour:true,material:true,fit:false,kw:kw.map((_,i)=>i<2)},custom:null}}
+  box:(box||x.box||[0,0,1,1]).slice(0,4).map(n=>Math.min(1,Math.max(0,+n||0))),pt:Array.isArray(x.pt)&&x.pt.length===2?x.pt.map(n=>Math.min(1,Math.max(0,+n||0))):null,lang:lang||S.lang,on:{brand:true,colour:true,material:true,fit:false,kw:kw.map((_,i)=>i<2)},custom:null}}
 function query(it,kind){const r=reg(),o=it.on||{},p=[];
  if(kind==='best'&&it.custom)return it.custom;
  if(S.dept&&r.dept[S.dept])p.push(r.dept[S.dept]);
@@ -416,7 +433,7 @@ async function startScan(file){
  S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.lang=reg().lang;S.drawing=false;
  await setPhoto(URL.createObjectURL(blob)).catch(()=>{});S.preparing=false;
  if(!S.photo){renderScan();toast('Couldn\'t open that image');return}
- if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapFit on claude.ai while signed in, or try the sample outfit.';renderScan();return}
+ if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapSteal on claude.ai while signed in, or try the sample outfit.';renderScan();return}
  S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();
  const steps=[[5000,'Reading colours and fabrics…'],[11000,'Writing shop searches…'],[20000,'Almost there…']].map(([ms,t])=>setTimeout(()=>{if(S.busy)$('#busyText').textContent=t},ms));
  try{const v=await ask(scanPrompt(),blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));
@@ -454,7 +471,7 @@ function renderScan(){
  const d=$('#draft');d.hidden=!S.draft;if(S.draft){const b=S.draft;d.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${b[2]*100}%;height:${b[3]*100}%`}
  const tg=$('#tags');tg.classList.toggle('off',!S.tags);tg.hidden=S.busy||S.drawing;
  const vis=visibleItems();
- tg.innerHTML=vis.map(({it,i})=>{const b=it.box;return `<button class="tag${i===S.sel?' on':''}" data-act="pick" data-i="${i}" style="left:${(b[0]+b[2]/2)*100}%;top:${(b[1]+b[3]/2)*100}%" aria-label="${i+1}: ${esc(it.name)}">${i+1}</button>`}).join('');
+ tg.innerHTML=vis.map(({it,i})=>{const b=it.box,c=it.pt||[b[0]+b[2]/2,b[1]+b[3]/2];return `<button class="tag${i===S.sel?' on':''}" data-act="pick" data-i="${i}" style="left:${c[0]*100}%;top:${c[1]*100}%" aria-label="${i+1}: ${esc(it.name)}">${i+1}</button>`}).join('');
  const sel=S.items[S.sel];$('#hl').innerHTML=sel&&!S.drawing&&!S.busy?`<div class="hl" style="left:${sel.box[0]*100}%;top:${sel.box[1]*100}%;width:${sel.box[2]*100}%;height:${sel.box[3]*100}%"></div>`:'';
  const tips={blurry:'The photo looks blurry. A sharper shot finds closer matches.',dark:'The photo is quite dark. Better light helps with colours.',cropped:'Part of the outfit is cut off. A full-length shot finds more pieces.',no_person:'No one is wearing the clothes here. Flat-lays work, but results may be broader.'};
  let notes='';if(S.err)notes+=`<div class="note err">${esc(S.err)}</div>`;else if(!S.busy&&S.quality!=='good')notes+=`<div class="note">${esc(tips[S.quality])}</div>`;
@@ -600,6 +617,7 @@ fr.addEventListener('pointerup',()=>{if(!S.drawing)return;start=null;if(S.draft&
 
 /* ---------- boot ---------- */
 $('#heroImg').src=DEMO_URL;
+$('#heroTags').innerHTML=DEMO.map((d,i)=>{const b=d.box,c=d.pt||[b[0]+b[2]/2,b[1]+b[3]/2];return `<span class="tag${i===0?' on':''}" style="left:${c[0]*100}%;top:${c[1]*100}%;animation-delay:${0.5+i*0.18}s">${i+1}</span>`}).join('');
 go('scan');renderPrefsBtn();
 (async()=>{
  if(!window.claude||!claude.use){

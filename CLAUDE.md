@@ -1,12 +1,13 @@
-# SnapFit — project context for Claude Code
+# SnapSteal — project context for Claude Code
 
-SnapFit: snap or upload a photo of an outfit, the app tags each garment and gives shop searches for the best match, cheaper lookalikes and pre-loved options. Owner: Kips (kipergil). Countries: UK and Türkiye.
+SnapSteal (formerly SnapFit): snap or upload a photo of an outfit, the app tags each garment and gives shop searches for the best match, cheaper lookalikes and pre-loved options. Owner: Kips (kipergil). Countries: UK and Türkiye.
 
 ## Live
 - Production: https://snap-fit-delta.vercel.app (Vercel project `snap-fit`, team `kipergils-projects`, auto-deploys on push to `main`)
 - Also published as a claude.ai artifact (same `index.html`; uses the claude.ai runtime for AI + storage there)
 
 ## Architecture
+- Brand: **SnapSteal**. Logo is "Snap" + a ticker that rolls between "Steal" and "Style" (CSS-only, paused under reduced motion). Internal ids keep the old name on purpose: `snapfit:*` localStorage keys, `SNAPFIT_MODEL` env, repo `snap-fit`, Vercel project `snap-fit`.
 - `index.html` — the whole app: vanilla JS, no build step, no dependencies. Fonts from Google Fonts.
   - Views: Scan, Saved, History, Settings (bottom tabs on mobile, top tabs ≥900px). Item detail is a bottom sheet (mobile) / right drawer (desktop).
   - AI: on claude.ai uses `claude.use('sample')`; elsewhere POSTs `{prompt, image(base64 jpeg)}` to `/api/scan`. Prompts: `scanPrompt()` (whole outfit → JSON items with boxes, faces, quality) and `onePrompt()` (single drawn crop).
@@ -37,4 +38,4 @@ SnapFit: snap or upload a photo of an outfit, the app tags each garment and give
 7. Pre-loved-first toggle with savings/CO₂ note.
 8. Shared boards; later virtual try-on.
 
-Commercial: affiliate commission (core), sponsored placements (labelled), SnapFit Plus subscription, retailer "shop the look" API/white-label, creator rev-share links, anonymised trend reports, resale referral partnerships.
+Commercial: affiliate commission (core), sponsored placements (labelled), SnapSteal Plus subscription, retailer "shop the look" API/white-label, creator rev-share links, anonymised trend reports, resale referral partnerships.
