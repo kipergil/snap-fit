@@ -97,7 +97,8 @@ main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
 @keyframes pulse{to{opacity:.45}}
 .prep{display:grid;justify-items:center;align-content:center;gap:10px;min-height:min(62vh,520px);width:100%;text-align:center;border-radius:12px;background:linear-gradient(110deg,var(--panel) 30%,var(--line) 50%,var(--panel) 70%);background-size:250% 100%;animation:sh 1.4s linear infinite}
 .prep b{font-size:16px}
-.stagebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.stagebar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stagebar .btn{padding:0 8px;gap:6px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
 .note{border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px;background:var(--soft)}
 .note.err{background:var(--soft);color:var(--ink)}
 .drawbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;font-size:14px}
@@ -236,7 +237,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
           </div>
           <div class="stagebar" id="stagebar">
             <button class="btn sm ghost" data-act="tags" id="tagsBtn"></button>
-            <button class="btn sm ghost" data-act="draw"><span id="ic-plus"></span>Add a missed item</button>
+            <button class="btn sm ghost" data-act="draw" aria-label="Add a missed item" title="Add a missed item"><span id="ic-plus"></span>Add item</button>
             <button class="btn sm ghost" data-act="new"><span id="ic-cam2"></span>New scan</button>
           </div>
           <div id="notes"></div>
@@ -487,7 +488,7 @@ function renderScan(){
  $('#filters').innerHTML=['all',...cats].map(c=>`<button class="chip" data-act="filter" data-c="${esc(c)}" aria-pressed="${S.filter===c}">${c==='all'?'All':esc(c[0].toUpperCase()+c.slice(1))}${c==='all'?'':' · '+S.items.filter(i=>i.category===c).length}</button>`).join('');
  const L=$('#items');
  if(S.busy){L.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';return}
- if(!S.items.length){L.innerHTML=S.err?'':`<div class="empty"><h2>No clothing found</h2><p>Try a clearer, full-length photo, or drag a box around an item with “Add a missed item”.</p></div>`;return}
+ if(!S.items.length){L.innerHTML=S.err?'':`<div class="empty"><h2>No clothing found</h2><p>Try a clearer, full-length photo, or drag a box around an item with “Add item”.</p></div>`;return}
  L.innerHTML=vis.map(({it,i})=>{const sv=!!savedFor(it);return `<div class="card${i===S.sel?' on':''}" data-act="open" data-i="${i}" role="button" tabindex="0" aria-label="${esc(it.name)}">
   <div class="thumb" style="${bgCrop(it.box,{w:72,h:72},S.photo.url)}"><span class="num">${i+1}</span></div>
   <div><h3>${esc(it.name)}</h3><p class="meta">${esc(it.category)}${it.brand?' · '+esc(it.brand):''}</p><span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Exact match likely':'Lookalikes'}</span></div>
