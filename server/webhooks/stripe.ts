@@ -3,7 +3,8 @@ import type Stripe from "stripe";
 import { config } from "../config.js";
 import { getStripe, stripePriceIds } from "../lib/stripe.js";
 import { changedSubscriptionFields, subscriptionStateFor } from "../lib/subscription-sync.js";
-import { getUserByStripeCustomerId, updateUser, type User } from "../services/users.js";
+import { extendPass } from "../../shared/plans.js";
+import { getUserById, getUserByStripeCustomerId, updateUser, type User } from "../services/users.js";
 
 /**
  * Stripe → snapsteal_users plan sync (pintogather's server/webhooks/stripe.ts).
@@ -28,11 +29,14 @@ export async function handleStripeWebhook(req: Request, res: Response): Promise<
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
         if (session.mode === "subscription" && typeof session.subscription === "string") {
           const subscription = await stripe.subscriptions.retrieve(session.subscription);
           await syncSubscription(subscription, session.client_reference_id);
+        } else if (session.mode === "payment" && session.metadata?.kind === "pass" && session.payment_status === "paid") {
+          await grantPass(session);
         }
         break;
       }
@@ -49,6 +53,18 @@ export async function handleStripeWebhook(req: Request, res: Response): Promise<
     console.error("Stripe webhook handling failed", error);
     res.status(500).json({ message: "Webhook handling failed" });
   }
+}
+
+/** A paid 7-day Pass: add the days on top of any time left. Stripe may resend the event, so each session grants once. */
+async function grantPass(session: Stripe.Checkout.Session): Promise<void> {
+  const userId = session.metadata?.snapsteal_user_id ?? session.client_reference_id;
+  const user = userId ? await getUserById(userId) : null;
+  if (!user) {
+    console.warn(`Pass checkout ${session.id} for unknown user ${userId}`);
+    return;
+  }
+  if (user.pass_session_id === session.id) return;
+  await updateUser(user.id, { pass_until: extendPass(user.pass_until, config().PASS_DAYS), pass_session_id: session.id });
 }
 
 async function syncSubscription(subscription: Stripe.Subscription, userIdHint: string | null): Promise<void> {

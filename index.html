@@ -193,6 +193,8 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .plan .row{width:100%;justify-content:space-between}
 .plan .pr{font:22px/1.1 "DM Serif Display",Georgia,serif}
 .plan ul{margin:2px 0 6px;padding-left:18px;color:var(--mute);font-size:14px}
+.plan .pr small{font:600 13px/1 inherit;font-family:inherit;color:var(--mute)}
+.seg.mini{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:2px 0 6px}.seg.mini button{min-height:34px;font-size:13px}
 .note .chip{margin-top:8px}
 </style>
 </head>
@@ -476,34 +478,45 @@ async function setIntent(v){const was=tierOrder()[0];S.intent=v;ls.set('intent',
 async function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t available yet');return}track('signin_prompt');await stashPending();Acct.clerk.openSignIn({})}
 const mockBilling=()=>!!(Acct.cfg&&Acct.cfg.billingMode==='mock');
 function openPlans(reason){closeSheet();S.panel='plans';S.planReason=reason||'';track('plans_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPlans();$('#sheet').scrollTop=0}
-function renderPlans(){const el=$('#sheet'),u=Acct.user,cur=u?u.plan:'guest',q=Acct.quota,plans=(Acct.cfg&&Acct.cfg.plans||[]).filter(p=>p.id!=='guest');
- const lim=p=>`${p.scans} scan${p.scans===1?'':'s'} ${p.window==='hour'?'an hour':p.window==='day'?'a day':'in total'}`;
- const head=S.planReason==='limit'?`<h2>${q&&q.plan==='premium'?'You\'re scanning fast':'You\'ve used your scans'}</h2><p class="mute">${esc(resetText(q))}</p>`:'<h2>Plans</h2><p class="mute">Every plan gets all shops, price filters, saved pieces and history.</p>';
+const passLeft=u=>u&&u.passUntil?Math.max(0,Math.ceil((new Date(u.passUntil)-Date.now())/864e5)):0;
+const priceOf=(p,yr)=>{const v=yr&&p.priceYear?p.priceYear:p.price;return v?v[S.region]||v.uk:'Free'};
+function renderPlans(){const el=$('#sheet'),u=Acct.user,sub=u?u.plan:'guest',cur=u?(u.activePlan||u.plan):'guest',q=Acct.quota,cfg=Acct.cfg||{},off=cfg.offers||{},left=passLeft(u);
+ const plans=(cfg.plans||[]).filter(p=>p.id!=='guest'&&(!p.hidden||p.id===sub)&&(p.id!=='pass'||off.pass||left));
+ const yr=!!(S.planYear&&off.year),lead=PRELOVED_FIRST.includes(intentOn())?'basic':'pass',live=!mockBilling();
+ const lim=p=>`${p.scans} scan${p.scans===1?'':'s'} ${p.window==='hour'?'an hour':p.window==='day'?'a day':'in total'}${p.once?` for ${p.days} days`:''}`;
+ const head=S.planReason==='limit'?`<h2>${q&&(q.plan==='premium'||q.plan==='pass')?'You\'re scanning fast':'You\'ve used your scans'}</h2><p class="mute">${esc(resetText(q))}</p>`:'<h2>Plans</h2><p class="mute">Every plan gets all shops, price filters, saved pieces and history.</p>';
+ const buy=(p,label,cls='')=>`<button class="btn sm${cls}" data-act="checkout" data-plan="${esc(p.id)}"${p.id==='basic'?` data-interval="${yr?'year':'month'}"`:''}>${esc(label)}</button>`;
+ const card=p=>{const hot=p.id===lead?' acc':'';let cta='',extra='';
+  if(p.id==='pass'&&left)extra=`<span class="badge">${left} day${left===1?'':'s'} left</span>`;
+  if(p.id==='basic'&&off.year)extra=`<div class="seg mini" role="group" aria-label="Billing"><button data-act="planYear" data-v="0" aria-pressed="${!yr}">Monthly</button><button data-act="planYear" data-v="1" aria-pressed="${yr}">Yearly · ${esc(p.yearSaving||'save')}</button></div>`;
+  if(!u)cta=Acct.clerk?`<button class="btn sm${hot}" data-act="signin">${p.id==='free'?'Sign in free':p.id==='pass'?'Sign in to get the Pass':'Sign in to upgrade'}</button>`:'';
+  else if(p.id==='pass')cta=cfg.billing?buy(p,left?`Add ${p.days} more days · ${priceOf(p)}`:`Get ${p.days} days · ${priceOf(p)}`,hot):'';
+  else if(p.id===sub)cta='<span class="badge">Your plan</span>';
+  else if(p.id==='free')cta=live?(u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''):buy(p,'Switch to Free',' ghost');
+  else if(sub!=='free'&&live)cta='<button class="btn sm ghost" data-act="portal">Switch in Manage billing</button>';
+  else cta=cfg.billing?buy(p,`${sub==='free'?'Get':'Switch to'} ${p.name}${p.id==='basic'?` · ${priceOf(p,yr)}`:''}`,hot):'<span class="small mute">Coming soon</span>';
+  return`<div class="plan${p.id===cur?' cur':''}${hot?' hot':''}"><div class="row"><h3>${esc(p.name)}</h3><span class="pr">${esc(priceOf(p,p.id==='basic'&&yr))}${p.once?'<small> once</small>':''}</span></div><b>${esc(lim(p))}</b><ul>${p.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${extra}${cta}</div>`};
+ const rank=p=>p.id===lead?0:p.id==='free'?2:1,order=plans.slice().sort((a,b)=>rank(a)-rank(b));
  el.innerHTML=`<div class="shead"><span class="small mute">SnapSteal plans</span><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></div>${head}
- <div class="plans">${plans.map(p=>{const price=p.price?p.price[S.region]||p.price.uk:'Free',hot=p.id==='premium'?' acc':'';let cta='';
-  if(p.id===cur)cta='<span class="badge">Your plan</span>';
-  else if(!u)cta=Acct.clerk?`<button class="btn sm${hot}" data-act="signin">${p.id==='free'?'Sign in free':'Sign in to upgrade'}</button>`:'';
-  else if(mockBilling())cta=`<button class="btn sm${p.id==='free'?' ghost':hot}" data-act="checkout" data-plan="${esc(p.id)}">${p.id==='free'?'Switch to Free':(cur==='free'?'Get ':'Switch to ')+esc(p.name)}</button>`;
-  else if(p.id==='free')cta=u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':'';
-  else if(u.plan!=='free')cta='<button class="btn sm ghost" data-act="portal">Switch in Manage billing</button>';
-  else cta=Acct.cfg.billing?`<button class="btn sm${hot}" data-act="checkout" data-plan="${esc(p.id)}">Get ${esc(p.name)}</button>`:'<span class="small mute">Coming soon</span>';
-  return`<div class="plan${p.id===cur?' cur':''}${p.id==='premium'?' hot':''}"><div class="row"><h3>${esc(p.name)}</h3><span class="pr">${esc(price)}</span></div><b>${esc(lim(p))}</b><ul>${p.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${cta}</div>`}).join('')}</div>
- <p class="small mute" style="margin-top:12px">${mockBilling()?'<span class="badge">Test mode</span> Plans switch straight away and no payment is taken.':'Paid plans renew monthly. Cancel any time in Manage billing.'}</p>`}
+ <div class="plans">${order.map(card).join('')}</div>
+ <p class="small mute" style="margin-top:12px">${mockBilling()?'<span class="badge">Test mode</span> Plans switch straight away and no payment is taken.':'The Pass is a one-off payment. Plus renews monthly or yearly; cancel any time in Manage billing.'}</p>`}
 function acctCard(){if(!Acct.cfg||(!Acct.on()&&!Acct.quota))return'';const u=Acct.user,q=Acct.quota;
  const meter=q?`<div class="meter" role="progressbar" aria-label="Scans used" aria-valuemin="0" aria-valuemax="${q.limit}" aria-valuenow="${q.used}"><i style="width:${q.limit?Math.min(100,q.used/q.limit*100):100}%"></i></div><p class="small mute" style="margin:0">${esc(quotaText(q))} · ${esc(q.used)} of ${esc(q.limit)} used${q.window!=='total'?' · '+esc(resetText(q)):''}</p>`:'';
  if(!u)return`<div class="setcard"><h2>Account</h2><p class="small mute">You're scanning as a guest.${Acct.on()?' Sign in for free scans every day, with your saved pieces and history on every device.':''}</p>${meter}<div class="btnrow">${Acct.clerk?'<button class="btn sm acc" data-act="signin">Sign in or create account</button>':''}${Acct.on()?'<button class="btn sm ghost" data-act="plans">See plans</button>':''}</div></div>`;
  return`<div class="setcard"><div class="acctrow"><span class="av">${avatar(u)}</span><div><h2 style="margin:0">${esc(u.fullName||u.email||'Your account')}</h2><p class="small mute" style="margin:0">${esc(u.fullName?u.email||'':'')}</p></div></div>
- <p style="margin:16px 0 0"><b>${esc(planName(u.plan))} plan</b>${u.testPlan?' <span class="badge">Test</span>':''}${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· ${u.testPlan?'active':'paid'} until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString())}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
+ ${passLeft(u)?`<p style="margin:16px 0 0"><b>${esc(planName('pass'))}</b> <span class="small mute">· ${passLeft(u)} day${passLeft(u)===1?'':'s'} left${u.plan!=='free'?' · then '+esc(planName(u.plan)):''}</span>${u.testPlan||mockBilling()?' <span class="badge">Test</span>':''}</p>${passLeft(u)<=1&&u.plan==='free'&&Acct.cfg.billing?'<div class="btnrow"><button class="btn sm acc" data-act="checkout" data-plan="basic" data-interval="month">Keep going with Plus · '+esc(priceOf((Acct.cfg.plans||[]).find(p=>p.id==='basic')||{price:null}))+'/mo</button></div>':''}`:''}
+ <p style="margin:${passLeft(u)?'6px':'16px'} 0 0"><b>${esc(planName(u.plan))} plan</b>${u.testPlan?' <span class="badge">Test</span>':''}${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· ${u.testPlan?'active':'paid'} until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString())}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
  <div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Change plan</button>'}${u.hasBilling&&!mockBilling()?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
  <div class="btnrow"><button class="chip" data-act="delAcct">Delete my SnapSteal data</button></div></div>`}
-async function checkout(plan){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan}});
-  if(d.mock){Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(`You're on ${planName(d.user.plan)} (test, no payment).`);await resumePending();return}
+async function checkout(plan,interval){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan,interval:interval||'month'}});
+  if(d.mock){Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(plan==='pass'?`Your Pass runs until ${new Date(d.user.passUntil).toLocaleDateString()} (test, no payment).`:`You're on ${planName(d.user.plan)} (test, no payment).`);await resumePending();return}
   location.href=d.url}catch(e){if(e.needs==='portal')return portal();toast(e.message||'Couldn\'t start checkout')}}
 async function portal(){try{const d=await api('/billing/portal',{method:'POST'});location.href=d.url}catch(e){toast(e.message||'Couldn\'t open billing')}}
 async function stashPending(){if(!S.retry)return;try{const u=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(S.retry)});sessionStorage.setItem('snapfit:pending',u)}catch(e){}}
-async function afterCheckout(){const p=new URLSearchParams(location.search),c=p.get('checkout');if(!c&&!p.get('billing'))return;history.replaceState(null,'',location.pathname);
- if(c==='success'){toast('Payment received. Updating your plan…');for(let i=0;i<8&&Acct.user&&Acct.user.plan==='free';i++){await new Promise(r=>setTimeout(r,1500));await Acct.refresh()}
-  toast(Acct.user&&Acct.user.plan!=='free'?`You're on ${planName(Acct.user.plan)}. Happy scanning!`:'Your plan will update in a moment.')}
+async function afterCheckout(){const p=new URLSearchParams(location.search),c=p.get('checkout'),pass=p.get('kind')==='pass';if(!c&&!p.get('billing'))return;history.replaceState(null,'',location.pathname);
+ if(c==='success'){const before=Acct.user&&Acct.user.passUntil,done=()=>Acct.user&&(pass?Acct.user.passUntil&&Acct.user.passUntil!==before:Acct.user.plan!=='free');
+  toast('Payment received. Updating your plan…');for(let i=0;i<8&&Acct.user&&!done();i++){await new Promise(r=>setTimeout(r,1500));await Acct.refresh()}
+  toast(!done()?'Your plan will update in a moment.':pass?`Your Pass runs until ${new Date(Acct.user.passUntil).toLocaleDateString()}. Happy scanning!`:`You're on ${planName(Acct.user.plan)}. Happy scanning!`)}
  else if(c==='cancel')toast('Checkout cancelled');else await Acct.refresh();
  if(c==='success')await resumePending();else dropPending()}
 function dropPending(){try{sessionStorage.removeItem('snapfit:pending')}catch(e){}}
@@ -735,7 +748,8 @@ document.addEventListener('click',async e=>{
   case'resetQ':{const it=detailItem();if(it){it.custom=null;renderDetail()}break}
   case'signin':signIn();break;
   case'plans':openPlans();break;
-  case'checkout':checkout(t.dataset.plan);break;
+  case'checkout':checkout(t.dataset.plan,t.dataset.interval);break;
+  case'planYear':S.planYear=t.dataset.v==='1';renderPlans();break;
   case'portal':portal();break;
   case'profile':if(Acct.clerk)Acct.clerk.openUserProfile();break;
   case'signout':if(Acct.clerk){await Acct.clerk.signOut();toast('Signed out')}break;

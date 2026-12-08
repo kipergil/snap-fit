@@ -19,13 +19,16 @@ export interface SubscriptionState {
   currentPeriodEnd: string | null;
 }
 
-export type PriceIds = Record<PaidPlan, { gbp: string | null; try: string | null }>;
+export type PriceIds = Record<
+  PaidPlan,
+  { gbp: string | null; try: string | null; gbpYear?: string | null; tryYear?: string | null }
+>;
 
+/** Monthly and yearly prices of a plan both map to that plan. */
 export function planForPriceId(priceId: string | null | undefined, priceIds: PriceIds): PaidPlan | null {
   if (!priceId) return null;
   for (const plan of Object.keys(priceIds) as PaidPlan[]) {
-    const ids = priceIds[plan];
-    if (priceId === ids.gbp || priceId === ids.try) return plan;
+    if (Object.values(priceIds[plan]).includes(priceId)) return plan;
   }
   return null;
 }

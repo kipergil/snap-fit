@@ -4,6 +4,7 @@ import {
   DEFAULT_GUEST_IP_DAILY_LIMIT,
   DEFAULT_ITEM_CALLS_PER_SCAN,
   DEFAULT_LIMITS,
+  DEFAULT_PASS_DAYS,
   type PlanLimit,
 } from "../shared/plans.js";
 
@@ -36,6 +37,11 @@ const envSchema = z.object({
   STRIPE_PRICE_BASIC_TRY: optional,
   STRIPE_PRICE_PREMIUM_GBP: optional,
   STRIPE_PRICE_PREMIUM_TRY: optional,
+  // Plus yearly, and the one-off 7-day Pass.
+  STRIPE_PRICE_BASIC_GBP_YEAR: optional,
+  STRIPE_PRICE_BASIC_TRY_YEAR: optional,
+  STRIPE_PRICE_PASS_GBP: optional,
+  STRIPE_PRICE_PASS_TRY: optional,
   // Test billing: upgrades are approved at once with no payment (see server/lib/mock-billing.ts).
   BILLING_MOCK: z
     .string()
@@ -59,6 +65,8 @@ const envSchema = z.object({
   FREE_SCANS_PER_DAY: int(DEFAULT_LIMITS.free.scans),
   BASIC_SCANS_PER_DAY: int(DEFAULT_LIMITS.basic.scans),
   PREMIUM_SCANS_PER_HOUR: int(DEFAULT_LIMITS.premium.scans),
+  PASS_SCANS_PER_DAY: int(DEFAULT_LIMITS.pass.scans),
+  PASS_DAYS: z.coerce.number().int().min(1).max(365).default(DEFAULT_PASS_DAYS),
   ITEM_CALLS_PER_SCAN: int(DEFAULT_ITEM_CALLS_PER_SCAN),
 });
 
@@ -78,6 +86,7 @@ export function config(): AppConfig {
     limits: {
       guest: { scans: env.GUEST_SCAN_LIMIT, window: "total" },
       free: { scans: env.FREE_SCANS_PER_DAY, window: "day" },
+      pass: { scans: env.PASS_SCANS_PER_DAY, window: "day" },
       basic: { scans: env.BASIC_SCANS_PER_DAY, window: "day" },
       premium: { scans: env.PREMIUM_SCANS_PER_HOUR, window: "hour" },
     },

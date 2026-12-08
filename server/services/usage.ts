@@ -1,6 +1,7 @@
 import { aggregate, createItem, readItems, updateItem, updateItems } from "@directus/sdk";
 import { COUNTED_AI_CALL_STATUS, TIMEZONES, type AiCallKind, type AiCallStatus, type Country } from "../../shared/enums.js";
 import type { SnapStealAiCallRow } from "../../shared/directus-schema.js";
+import { effectivePlan } from "../../shared/plans.js";
 import { computeQuota, nextStep, windowStart, type Quota } from "../../shared/quota.js";
 import { localDay } from "../../shared/time.js";
 import { config } from "../config.js";
@@ -43,7 +44,7 @@ function ownerFilter(caller: Caller): Filter | null {
 }
 
 export async function getQuota(caller: Caller, region: Country, now = new Date()): Promise<Quota> {
-  const plan = caller.user ? caller.user.plan : "guest";
+  const plan = caller.user ? effectivePlan(caller.user, now) : "guest";
   const limit = config().limits[plan];
   const timeZone = TIMEZONES[caller.user?.country ?? region];
   const owner = ownerFilter(caller);
@@ -87,7 +88,7 @@ export async function reserveCall(
   input: { kind: AiCallKind; region: Country; scanClientId: string | null },
   now = new Date(),
 ): Promise<Reservation> {
-  const plan = caller.user ? caller.user.plan : "guest";
+  const plan = caller.user ? effectivePlan(caller.user, now) : "guest";
   const timeZone = TIMEZONES[caller.user?.country ?? input.region];
 
   if (!caller.user && !caller.guest.device) {

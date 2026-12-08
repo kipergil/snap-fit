@@ -44,9 +44,9 @@ export function windowStart(window: QuotaWindow, now: Date): Date | null {
   return null;
 }
 
-/** What a limited user can do next: guests sign in, free/basic upgrade, premium waits. */
+/** What a limited user can do next: guests sign in, Free and Plus can buy more, a Pass or Premium waits. */
 export function nextStep(plan: Plan | "guest"): "signin" | "upgrade" | "wait" {
   if (plan === "guest") return "signin";
-  if (plan === "premium") return "wait";
+  if (plan === "premium" || plan === "pass") return "wait";
   return "upgrade";
 }

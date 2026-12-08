@@ -4,11 +4,24 @@
  * from these same arrays, so the database and the API can't drift apart.
  */
 
-export const PLANS = ["free", "basic", "premium"] as const;
+/**
+ * "pass" is never stored as a user's subscription plan: it's what a user is on
+ * while their 7-day Pass (snapsteal_users.pass_until) is running. It is logged
+ * on AI calls so pass usage and cost can be reported.
+ */
+export const PLANS = ["free", "pass", "basic", "premium"] as const;
 export type Plan = (typeof PLANS)[number];
 
+/** Plans sold as a Stripe subscription ("basic" is shown as Plus). */
 export const PAID_PLANS = ["basic", "premium"] as const;
 export type PaidPlan = (typeof PAID_PLANS)[number];
+
+/** What /api/billing/checkout sells: the one-off Pass or a subscription. */
+export const CHECKOUT_PLANS = ["pass", "basic", "premium"] as const;
+export type CheckoutPlan = (typeof CHECKOUT_PLANS)[number];
+
+export const BILLING_INTERVALS = ["month", "year"] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
 
 export const COUNTRIES = ["uk", "tr"] as const;
 export type Country = (typeof COUNTRIES)[number];
