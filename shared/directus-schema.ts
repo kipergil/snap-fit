@@ -94,6 +94,16 @@ export interface SnapStealSavedItemRow {
   region: Country | null;
   crop: string | null;
   item: Record<string, unknown>;
+  list: string | null;
+  date_created: string | null;
+}
+
+export interface SnapStealListRow {
+  id: string;
+  user: string;
+  client_id: string;
+  name: string;
+  emoji: string | null;
   date_created: string | null;
 }
 
@@ -144,4 +154,5 @@ export interface SnapStealSchema {
   snapsteal_saved_items: SnapStealSavedItemRow[];
   snapsteal_ai_calls: SnapStealAiCallRow[];
   snapsteal_events: SnapStealEventRow[];
+  snapsteal_lists: SnapStealListRow[];
 }

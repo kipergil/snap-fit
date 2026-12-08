@@ -165,6 +165,7 @@ export const savedItemsCollection: CollectionDefinition = {
     selectField("region", COUNTRIES, { nullable: true }),
     longTextField("crop", { note: "Small JPEG data URL of the piece." }),
     jsonField("item", { note: "Snapshot of the item when it was saved." }),
+    textField("list", { nullable: true, maxLength: 64, indexed: true, note: "client_id of the occasion list it's in (snapsteal_lists), if any." }),
     dateCreatedField(),
   ],
   relationFields: [
@@ -252,6 +253,29 @@ export const eventsCollection: CollectionDefinition = {
   ],
 };
 
+export const listsCollection: CollectionDefinition = {
+  collection: "snapsteal_lists",
+  icon: "checklist",
+  note: "Occasion lists (\"Sarah's wedding\", \"Ibiza\") that saved pieces are grouped into.",
+  displayTemplate: "{{emoji}} {{name}}",
+  fields: [
+    idField(),
+    textField("client_id", { required: true, maxLength: 64, indexed: true, note: "Id the app gave this list; unique per user." }),
+    textField("name", { required: true, maxLength: 60 }),
+    textField("emoji", { nullable: true, maxLength: 16 }),
+    dateCreatedField(),
+  ],
+  relationFields: [
+    m2o("snapsteal_lists", "user", "snapsteal_users", {
+      required: true,
+      nullable: false,
+      template: "{{email}}",
+      oneField: "lists",
+      onDelete: "CASCADE",
+    }),
+  ],
+};
+
 /** Order matters: collections are created before the relation pass, users first. */
 export const allCollections: CollectionDefinition[] = [
   usersCollection,
@@ -260,4 +284,5 @@ export const allCollections: CollectionDefinition[] = [
   savedItemsCollection,
   aiCallsCollection,
   eventsCollection,
+  listsCollection,
 ];
