@@ -194,6 +194,10 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .plan .pr{font:22px/1.1 "DM Serif Display",Georgia,serif}
 .plan ul{margin:2px 0 6px;padding-left:18px;color:var(--mute);font-size:14px}
 .plan .pr small{font:600 13px/1 inherit;font-family:inherit;color:var(--mute)}
+.valuestrip{display:flex;align-items:center;gap:6px;margin:12px 2px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stats div{background:var(--bg);border-radius:14px;padding:12px 10px;display:grid;gap:2px}
+.stats b{font:26px/1.1 "DM Serif Display",Georgia,serif}.stats span{font-size:12px;color:var(--mute)}
 .pwphoto{position:relative;margin-top:6px;border-radius:18px;overflow:hidden;background:var(--panel);max-height:260px;display:flex;justify-content:center}
 .pwphoto img{width:100%;max-height:260px;object-fit:cover;opacity:.85}
 .pwwait{position:absolute;left:12px;bottom:12px;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;box-shadow:0 1px 6px #0003}
@@ -312,7 +316,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const enc=encodeURIComponent;
 const uid=()=>Math.random().toString(36).slice(2,10);
 
-const ICON={cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M4 20h16"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',plus:'<path d="M12 5v14M5 12h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
+const ICON={search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M4 20h16"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',plus:'<path d="M12 5v14M5 12h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
 const ico=(n,s=20,f)=>`<svg class="i${f?' fill':''}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 [['ic-cam','cam'],['ic-up','up'],['ic-plus','plus',18],['ic-cam2','cam',18],['ic-copy','copy',18],['ic-b1','scan',22],['ic-b2','heart',22],['ic-b3','clock',22],['ic-b4','sliders',22]].forEach(([id,n,s])=>$('#'+id).outerHTML=ico(n,s||20));
 
@@ -564,6 +568,20 @@ const rng=()=>{const r=reg(),v=S.price[S.region];return Array.isArray(v)?[Math.m
 const priceOn=()=>{const[a,b]=rng(),c=reg().cap;return[a>0?a:0,b<c?b:0]};
 const money=n=>reg().cur+Number(n).toLocaleString('en-GB');
 function rangeText(){const[a,b]=priceOn();return !a&&!b?'Any price':a&&b?`${money(a)}–${money(b)}`:a?`From ${money(a)}`:`Up to ${money(b)}`}
+/* "What you get" line under scan results: true numbers from the shops they have switched on. */
+function valueStrip(){const on=enabled(),shops=reg().shops.filter(s=>on.has(s.id)),used=shops.some(s=>s.tiers.includes('used'));
+ return shops.length?`<p class="small mute valuestrip">${ico('search',14)} ${shops.length} shops searched for each piece · 3 price tiers${used?' · pre-loved included':''}</p>`:''}
+/* Monthly summary. Signed in: from the account (/api/me/stats). Guests: this browser's history plus a local shop-click count. */
+const monthKey=(t=Date.now())=>new Date(t).toISOString().slice(0,7);
+function countShopClick(id){const m=monthKey(),st=ls.get('stats',{});const c=st.month===m?st:{month:m,clicks:0,shops:{}};c.clicks++;c.shops[id]=(c.shops[id]||0)+1;ls.set('stats',c)}
+function localStats(){const m=monthKey(),st=ls.get('stats',{}),cur=st.month===m?st:{clicks:0,shops:{}},top=Object.entries(cur.shops||{}).sort((a,b)=>b[1]-a[1])[0];
+ return{scans:S.scans.filter(x=>monthKey(x.t)===m).length,shopSearches:cur.clicks||0,saved:S.saved.filter(x=>monthKey(x.t)===m).length,topShop:top?top[0]:null}}
+async function loadStats(){if(!(Store.api&&Acct.user)||S.statsBusy||(S.statsAt&&Date.now()-S.statsAt<60000))return;S.statsBusy=true;
+ try{const d=await api('/me/stats');S.stats=d.stats;S.statsAt=Date.now();if(S.view==='settings')renderSettings()}catch(e){}S.statsBusy=false}
+function statsCard(){const st=Store.api&&Acct.user?S.stats:localStats();if(Store.api&&Acct.user)loadStats();
+ if(!st||!(st.scans||st.shopSearches||st.saved))return'';const shop=st.topShop&&reg().shops.find(x=>x.id===st.topShop);
+ const box=(n,l)=>`<div><b>${esc(n)}</b><span>${esc(l)}</span></div>`;
+ return`<div class="setcard"><h2>Your SnapSteal this month</h2><div class="stats">${box(st.scans,st.scans===1?'outfit scanned':'outfits scanned')}${box(st.shopSearches,st.shopSearches===1?'shop checked':'shops checked')}${box(st.saved,st.saved===1?'piece saved':'pieces saved')}</div>${shop?`<p class="small mute" style="margin:10px 0 0">Most visited: <b style="color:var(--ink)">${esc(shop.n)}</b></p>`:''}</div>`}
 function enabled(){const v=S.shops[S.region];return new Set(Array.isArray(v)?v:reg().shops.filter(s=>s.def).map(s=>s.id))}
 function shopURL(s,q,kind){let u=s.u.startsWith('site:')?`https://www.google.com/search?q=${enc(q+' '+s.u)}`:s.u.replace('{q}',enc(q));if(s.cond&&s.cond[kind])u+=s.cond[kind];if(kind==='less'&&s.asc)u+=s.asc;const[a,b]=priceOn();if((a||b)&&s.price)u+=s.price(a,b);return u}
 function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}
@@ -676,7 +694,7 @@ function renderScan(){
  L.innerHTML=vis.map(({it,i})=>{const sv=!!savedFor(it);return `<div class="card${i===S.sel?' on':''}" data-act="open" data-i="${i}" role="button" tabindex="0" aria-label="${esc(it.name)}">
   <div class="thumb" style="${bgCrop(it.box,{w:72,h:72},S.photo.url)}"><span class="num">${i+1}</span></div>
   <div><h3>${esc(it.name)}</h3><p class="meta">${esc(it.category)}${it.brand?' · '+esc(it.brand):''}</p><span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Exact match likely':'Lookalikes'}</span></div>
-  <button class="iconbtn${sv?' on':''}" data-act="save" data-i="${i}" aria-label="${sv?'Remove from saved':'Save'}" aria-pressed="${sv}">${ico('heart',22,sv)}</button></div>`}).join('');
+  <button class="iconbtn${sv?' on':''}" data-act="save" data-i="${i}" aria-label="${sv?'Remove from saved':'Save'}" aria-pressed="${sv}">${ico('heart',22,sv)}</button></div>`}).join('')+valueStrip();
 }
 function renderSaved(){renderPrefsBtn();const L=$('#savedList');
  if(!S.saved.length){L.innerHTML=`<div class="empty"><h2>Nothing saved yet</h2><p>Tap the heart on any piece to keep it here with its shopping links.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>`;return}
@@ -720,7 +738,7 @@ async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.regi
 function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.toLowerCase();
  const seg=(act,cur,opts)=>`<div class="seg" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${cur===v}">${esc(l)}</button>`).join('')}</div>`;
  const pct=v=>v/r.cap*100;
- $('#setBody').innerHTML=`${acctCard()}
+ $('#setBody').innerHTML=`${acctCard()}${statsCard()}
  <div class="setcard"><h2>Country</h2><p class="small mute">Sets the shops, currency and the language of search terms.</p>${seg('setRegion',S.region,Object.entries(R).map(([k,v])=>[k,v.label+' '+v.cur]))}</div>
  <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}
   <p class="lab" style="margin-top:16px">What brings you here</p><p class="small mute" style="margin:0 0 10px">Thrifting and reselling put pre-loved shops first.</p><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="What brings you here">${INTENTS.map(([v,e,l])=>`<button data-act="intent" data-v="${v}" aria-pressed="${intentOn()===v}"><span aria-hidden="true">${e}</span> ${esc(l)}</button>`).join('')}</div></div>
@@ -798,7 +816,7 @@ $('#scrim').addEventListener('click',closeSheet);
 $('#prefsBtn').addEventListener('click',()=>{closeSheet();go('settings')});
 $('#acctBtn').addEventListener('click',()=>{if(!Acct.user&&Acct.clerk)signIn();else{closeSheet();go('settings')}});
 document.addEventListener('click',e=>{const a=e.target.closest('a.shop');if(!a||!Acct.cfg)return;const it=detailItem(),d=S.detail||{};
- track('shop_click',{shop:a.dataset.shop,tier:S.tier,query:it?query(it,S.tier).slice(0,300):null,...(d.src==='saved'?{savedId:d.id}:{scanId:S.scanId,itemId:it&&it.id})})});
+ countShopClick(a.dataset.shop);track('shop_click',{shop:a.dataset.shop,tier:S.tier,query:it?query(it,S.tier).slice(0,300):null,...(d.src==='saved'?{savedId:d.id}:{scanId:S.scanId,itemId:it&&it.id})})});
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='qIn'){const it=detailItem();if(it){it.custom=t.value.trim()||null;renderDetail()}}
