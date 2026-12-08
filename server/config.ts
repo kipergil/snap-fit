@@ -61,6 +61,10 @@ const envSchema = z.object({
   SNAPFIT_MAX_TOKENS_PAID: int(12000),
   SNAPFIT_DEEP_MODEL: optional,
 
+  // Affiliate product catalogue (own Postgres, see catalogue/). Unset: shop search links only.
+  CATALOGUE_DATABASE_URL: optional,
+  CATALOGUE_RESULTS: z.coerce.number().int().min(1).max(12).default(6),
+
   // App
   APP_BASE_URL: z.string().url().default("https://www.snapsteal.xyz"),
   GUEST_HASH_SALT: z.string().default("snapsteal-dev-salt"),

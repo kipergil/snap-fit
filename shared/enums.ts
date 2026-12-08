@@ -78,6 +78,8 @@ export const EVENT_TYPES = [
   "intent_set",
   "paywall_view",
   "paywall_dismiss",
+  "product_view",
+  "product_click",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

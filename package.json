@@ -14,14 +14,18 @@
     "test": "vitest run",
     "ci": "npm run check && npm run test",
     "directus:schema:apply": "npm --prefix directus run schema:apply",
-    "directus:permissions:apply": "npm --prefix directus run permissions:apply"
+    "directus:permissions:apply": "npm --prefix directus run permissions:apply",
+    "catalogue:migrate": "tsx catalogue/migrate.ts",
+    "catalogue:ingest": "tsx catalogue/ingest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.114.0",
     "@clerk/express": "^2.1.43",
     "@directus/sdk": "^18.0.3",
+    "csv-parse": "^5.6.0",
     "dotenv": "^16.5.0",
     "express": "^4.21.2",
+    "postgres": "^3.4.5",
     "stripe": "^22.3.2",
     "zod": "^3.24.2"
   },
