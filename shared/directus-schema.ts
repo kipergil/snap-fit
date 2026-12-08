@@ -32,6 +32,8 @@ export interface SnapStealUserRow {
   stripe_subscription_id: string | null;
   stripe_subscription_status: string | null;
   current_period_end: string | null;
+  pass_until: string | null;
+  pass_session_id: string | null;
   intent: Intent | null;
   utm_source: string | null;
   utm_campaign: string | null;

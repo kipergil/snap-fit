@@ -65,6 +65,8 @@ export const usersCollection: CollectionDefinition = {
     textField("stripe_subscription_id", { nullable: true }),
     textField("stripe_subscription_status", { nullable: true, note: "active / past_due / canceled ... (plan is the real gate)." }),
     dateField("current_period_end", { note: "When the current paid period ends or renews." }),
+    dateField("pass_until", { note: "When their 7-day Pass ends (one-off purchase; extends on repeat buys)." }),
+    textField("pass_session_id", { nullable: true, maxLength: 128, note: "Last Stripe Checkout session that granted a Pass (stops double grants)." }),
     selectField("intent", INTENTS, { nullable: true, note: "What they're shopping for (asked after the first scan)." }),
     textField("utm_source", { nullable: true, maxLength: 64, note: "First-touch utm_source." }),
     textField("utm_campaign", { nullable: true, maxLength: 64, note: "First-touch utm_campaign." }),

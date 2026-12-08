@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { COUNTRIES, INTENTS, PAID_PLANS, PLANS, type Country } from "../shared/enums.js";
-import { planCatalog } from "../shared/plans.js";
+import { BILLING_INTERVALS, CHECKOUT_PLANS, COUNTRIES, INTENTS, type Country } from "../shared/enums.js";
+import { extendPass, planCatalog } from "../shared/plans.js";
 import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
 import { getCurrentUser, requireCurrentUser } from "./clerkAuth.js";
 import { config } from "./config.js";
@@ -10,7 +10,7 @@ import { directusConfigured } from "./lib/directus.js";
 import { guestKeys } from "./lib/guest.js";
 import { HttpError, route } from "./lib/http.js";
 import { isMockSubscription, mockSubscriptionFields } from "./lib/mock-billing.js";
-import { billingMode, getStripe, priceFor } from "./lib/stripe.js";
+import { billingMode, billingOffers, getStripe, passPriceFor, priceFor } from "./lib/stripe.js";
 import { eventsBody, recordEvents } from "./services/events.js";
 import {
   deleteAllScans,
@@ -25,7 +25,7 @@ import {
   scanInput,
 } from "./services/history.js";
 import { getQuota, reserveCall, settleCall, type Caller } from "./services/usage.js";
-import { deleteUser, publicUser, updateUser } from "./services/users.js";
+import { deleteUser, publicUser, updateUser, type User } from "./services/users.js";
 
 export const router = Router();
 
@@ -51,7 +51,8 @@ router.get(
       accounts: accountsOn(),
       billing: billingMode() !== "off",
       billingMode: billingMode(),
-      plans: planCatalog(c.limits),
+      offers: billingOffers(),
+      plans: planCatalog(c.limits, c.PASS_DAYS),
       itemCallsPerScan: c.ITEM_CALLS_PER_SCAN,
     });
   }),
@@ -256,8 +257,16 @@ router.post(
 
 /* ---------- billing ---------- */
 
-const checkoutBody = z.object({ plan: z.enum(PAID_PLANS) });
-const mockCheckoutBody = z.object({ plan: z.enum(PLANS) });
+const checkoutBody = z.object({
+  plan: z.enum(CHECKOUT_PLANS),
+  interval: z.enum(BILLING_INTERVALS).default("month"),
+});
+const mockCheckoutBody = z.object({
+  plan: z.enum(["free", ...CHECKOUT_PLANS] as const),
+  interval: z.enum(BILLING_INTERVALS).default("month"),
+});
+const hasLiveSubscription = (user: User) =>
+  user.plan !== "free" && ["active", "trialing", "past_due"].includes(user.stripe_subscription_status ?? "");
 
 router.post(
   "/billing/checkout",
@@ -268,22 +277,25 @@ router.post(
 
     // Test billing: approve straight away. Any plan, including back to free, so switching can be tried too.
     if (mode === "mock") {
-      const { plan } = mockCheckoutBody.parse(req.body);
-      const updated = await updateUser(user.id, mockSubscriptionFields(plan, user.id));
+      const { plan, interval } = mockCheckoutBody.parse(req.body);
+      const updated =
+        plan === "pass"
+          ? await updateUser(user.id, { pass_until: extendPass(user.pass_until, config().PASS_DAYS) })
+          : await updateUser(user.id, mockSubscriptionFields(plan, user.id, new Date(), interval));
       res.json({ mock: true, user: publicUser(updated) });
       return;
     }
 
     const stripe = getStripe()!;
-    const { plan } = checkoutBody.parse(req.body);
+    const { plan, interval } = checkoutBody.parse(req.body);
 
-    // One subscription per user: plan changes and cancellations go through the portal.
-    if (user.plan !== "free" && ["active", "trialing", "past_due"].includes(user.stripe_subscription_status ?? "")) {
+    const price = plan === "pass" ? passPriceFor(user.country) : priceFor(plan, user.country, interval);
+    if (!price) throw new HttpError(503, "That plan isn't available yet.");
+
+    // One subscription per user: plan changes and cancellations go through the portal. A Pass can be bought on top.
+    if (plan !== "pass" && hasLiveSubscription(user)) {
       throw new HttpError(409, "You already have a plan. Change it in Manage billing.", { needs: "portal" });
     }
-
-    const price = priceFor(plan, user.country);
-    if (!price) throw new HttpError(503, "That plan isn't available yet.");
 
     let customerId = user.stripe_customer_id;
     if (!customerId) {
@@ -297,16 +309,28 @@ router.post(
     }
 
     const base = config().APP_BASE_URL.replace(/\/$/, "");
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      customer: customerId,
-      client_reference_id: user.id,
-      line_items: [{ price, quantity: 1 }],
-      allow_promotion_codes: true,
-      subscription_data: { metadata: { snapsteal_user_id: user.id, plan } },
-      success_url: `${base}/?checkout=success`,
-      cancel_url: `${base}/?checkout=cancel`,
-    });
+    const session =
+      plan === "pass"
+        ? await stripe.checkout.sessions.create({
+            mode: "payment",
+            customer: customerId,
+            client_reference_id: user.id,
+            line_items: [{ price, quantity: 1 }],
+            allow_promotion_codes: true,
+            metadata: { snapsteal_user_id: user.id, kind: "pass" },
+            success_url: `${base}/?checkout=success&kind=pass`,
+            cancel_url: `${base}/?checkout=cancel`,
+          })
+        : await stripe.checkout.sessions.create({
+            mode: "subscription",
+            customer: customerId,
+            client_reference_id: user.id,
+            line_items: [{ price, quantity: 1 }],
+            allow_promotion_codes: true,
+            subscription_data: { metadata: { snapsteal_user_id: user.id, plan, interval } },
+            success_url: `${base}/?checkout=success`,
+            cancel_url: `${base}/?checkout=cancel`,
+          });
     res.json({ url: session.url });
   }),
 );

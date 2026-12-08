@@ -4,6 +4,7 @@ import type { SnapStealUserRow } from "../../shared/directus-schema.js";
 import { config } from "../config.js";
 import { getServiceDirectusClient } from "../lib/directus.js";
 import { isMockSubscription } from "../lib/mock-billing.js";
+import { effectivePlan, passActive } from "../../shared/plans.js";
 
 export type User = SnapStealUserRow;
 
@@ -13,6 +14,11 @@ export async function getUserByClerkId(clerkUserId: string): Promise<User | null
   const rows = await getServiceDirectusClient().request(
     readItems(USERS, { filter: { clerk_user_id: { _eq: clerkUserId } }, limit: 1 }),
   );
+  return (rows[0] as User | undefined) ?? null;
+}
+
+export async function getUserById(id: string): Promise<User | null> {
+  const rows = await getServiceDirectusClient().request(readItems(USERS, { filter: { id: { _eq: id } }, limit: 1 }));
   return (rows[0] as User | undefined) ?? null;
 }
 
@@ -102,6 +108,9 @@ export function publicUser(user: User) {
     department: user.department,
     prefs: user.prefs,
     plan: user.plan,
+    /** The plan whose limits apply now: "pass" while a Pass runs. */
+    activePlan: effectivePlan(user),
+    passUntil: passActive(user.pass_until) ? user.pass_until : null,
     subscriptionStatus: user.stripe_subscription_status,
     currentPeriodEnd: user.current_period_end,
     hasBilling: Boolean(user.stripe_customer_id),
