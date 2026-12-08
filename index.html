@@ -100,6 +100,7 @@ main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
 .stagebar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .stagebar .btn{padding:0 8px;gap:6px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
 .note{border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px;background:var(--soft)}
+.intentq .row{gap:8px;margin-top:10px}
 .note.err{background:var(--soft);color:var(--ink)}
 .drawbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;font-size:14px}
 .drawbar .btn{background:var(--bg);color:var(--ink)}.drawbar .btn.acc{background:var(--acc);color:var(--accink)}
@@ -386,6 +387,15 @@ let AI=null,AIimg=false;
 
 /* ---------- storage: private per-user db, else this browser ---------- */
 const ls={get(k,d){try{const v=localStorage.getItem('snapfit:'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('snapfit:'+k,JSON.stringify(v));return true}catch(e){return false}}};
+/* Shopping intent: asked once after the first live scan. 'skip' = dismissed. Tunes the tier order and splits KPIs. */
+const INTENTS=[['event','🎉','An event'],['thrift','♻️','Thrifting'],['resell','💼','Reselling'],['browse','✨','Just browsing']];
+const PRELOVED_FIRST=['thrift','resell'];
+S.intent=ls.get('intent',null);
+const intentOn=()=>INTENTS.some(i=>i[0]===S.intent)?S.intent:null;
+const tierOrder=()=>PRELOVED_FIRST.includes(intentOn())?['used','best','less']:['best','less','used'];
+/* First-touch campaign source, kept until an account can store it. Only short plain labels. */
+(()=>{try{const q=new URLSearchParams(location.search),c=v=>{v=(v||'').trim().slice(0,64);return/^[\w.\-+ ]+$/.test(v)?v:null},src=c(q.get('utm_source')),cmp=c(q.get('utm_campaign'));
+ if((src||cmp)&&!ls.get('utm',null))ls.set('utm',{source:src,campaign:cmp})}catch(e){}})();
 const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),ms))]);
 const Store={db:null,id:null,
  async init(){try{if(!window.claude)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(db&&user){const id=await user.id();if(id){this.db=db;this.id=id}}}catch(e){this.db=null}},
@@ -417,7 +427,7 @@ async function authToken(){try{return Acct.clerk&&Acct.clerk.session?await Acct.
 async function api(path,{method='GET',body,keepalive}={}){const h={'X-Guest-Id':guestId()},t=await authToken();if(t)h.Authorization='Bearer '+t;if(body!==undefined)h['Content-Type']='application/json';
  const r=await fetch('/api'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined,keepalive});let d=null;try{d=await r.json()}catch(e){}
  if(!r.ok)throw{...(d||{}),status:r.status,code:r.status===429?'rate_limited':'error',message:(d&&d.message)||'HTTP '+r.status};return d||{}}
-function track(type,x={}){if(!Acct.cfg)return;api('/events',{method:'POST',body:{type,region:S.region,...x},keepalive:true}).catch(()=>{})}
+function track(type,x={}){if(!Acct.cfg)return;const u=ls.get('utm',null);api('/events',{method:'POST',body:{type,region:S.region,intent:intentOn(),utmSource:u&&u.source||null,...x},keepalive:true}).catch(()=>{})}
 const Acct={cfg:null,clerk:null,user:null,quota:null,uid:null,
  on(){return!!(this.cfg&&this.cfg.accounts)},
  async boot(){try{this.cfg=await api('/config')}catch(e){return}
@@ -425,7 +435,7 @@ const Acct={cfg:null,clerk:null,user:null,quota:null,uid:null,
   if(this.cfg.clerkPublishableKey){try{await loadClerk(this.cfg.clerkPublishableKey);this.clerk=window.Clerk;this.clerk.addListener(()=>this.changed());await this.changed()}catch(e){console.warn('Sign-in is unavailable',e)}}
   renderAcct();await afterCheckout()},
  async changed(){const id=this.clerk&&this.clerk.user?this.clerk.user.id:null;if(id===this.uid)return;this.uid=id;
-  await this.refresh();Store.api=!!(this.user&&this.on());if(Store.api)await importLocal();await loadAll();renderAcct();
+  await this.refresh();Store.api=!!(this.user&&this.on());if(Store.api){await syncIntent();await importLocal()}await loadAll();renderAcct();
   if(this.user)await resumePending()},
  async refresh(){try{const d=await api('/me?region='+S.region);this.user=d.user;this.quota=d.quota}catch(e){this.user=null}renderAcct()}
 };
@@ -454,6 +464,15 @@ function renderAcct(){const b=$('#acctBtn');if(!b)return;const u=Acct.user,q=Acc
   b.className='pill acct'+(u?'':' out');b.innerHTML=u?`${left}<span class="av">${avatar(u)}</span>`:`${left}${Acct.clerk?'<span>Sign in</span>':''}`;
   b.setAttribute('aria-label',[u?'Your account':Acct.clerk?'Sign in':'Scans',quotaText(q)].filter(Boolean).join(', '))}
  if(S.view==='settings'&&!document.activeElement?.matches?.('#shopQ'))renderSettings()}
+/* The account's intent wins; otherwise this device's answer and first-touch source are copied up once. */
+async function syncIntent(){const u=Acct.user;if(!u)return;const body={},utm=ls.get('utm',null);
+ if(u.intent){S.intent=u.intent;ls.set('intent',u.intent)}else if(intentOn())body.intent=intentOn();
+ if(!u.hasUtm&&utm)body.utm=utm;
+ if(Object.keys(body).length){try{const d=await api('/me',{method:'PATCH',body});Acct.user=d.user}catch(e){}}}
+async function setIntent(v){const was=tierOrder()[0];S.intent=v;ls.set('intent',v);
+ if(v!=='skip'){track('intent_set');toast(tierOrder()[0]!==was&&tierOrder()[0]==='used'?'Got it. Pre-loved shops now come first.':'Thanks! We\'ll tune results for you.')}
+ if(Store.api&&Acct.user){try{const d=await api('/me',{method:'PATCH',body:{intent:v==='skip'?null:v}});Acct.user=d.user}catch(e){}}
+ renderScan();if(S.view==='settings')renderSettings()}
 async function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t available yet');return}track('signin_prompt');await stashPending();Acct.clerk.openSignIn({})}
 const mockBilling=()=>!!(Acct.cfg&&Acct.cfg.billingMode==='mock');
 function openPlans(reason){closeSheet();S.panel='plans';S.planReason=reason||'';track('plans_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPlans();$('#sheet').scrollTop=0}
@@ -603,6 +622,7 @@ function renderScan(){
  let notes='';if(S.err)notes+=`<div class="note err">${esc(S.err)}${S.retry?'<br><button class="chip" data-act="retry">Try again</button>':''}</div>`;else if(!S.busy&&S.quality!=='good')notes+=`<div class="note">${esc(tips[S.quality])}</div>`;
  if(!S.busy&&S.items.length&&S.lang!==reg().lang)notes+=`<div class="note">These searches were written in ${esc(S.lang)}. Rescan the photo to get ${esc(reg().lang)} searches for ${esc(reg().label)} shops.</div>`;
  if(!S.busy&&!S.err&&S.items.length&&!S.scanId)notes+=`<div class="note">This is a sample with ready-made results. Upload your own photo to run a live scan.</div>`;
+ if(!S.busy&&!S.err&&S.items.length&&S.scanId&&!S.intent)notes+=`<div class="note intentq"><b>What are you shopping for?</b> <span class="mute">We'll tune results for you.</span><div class="row">${INTENTS.map(([v,e,l])=>`<button class="chip" data-act="intent" data-v="${v}"><span aria-hidden="true">${e}</span> ${esc(l)}</button>`).join('')}<button class="chip mute" data-act="intent" data-v="skip">Not now</button></div></div>`;
  $('#notes').innerHTML=notes;
  $('#count').textContent=S.busy?'Finding garments':S.items.length?`${S.items.length} piece${S.items.length>1?'s':''} found`:S.err?'No results':'Nothing found';
  $('#copyBtn').hidden=!S.items.length||S.busy;
@@ -626,7 +646,7 @@ function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.
 
 /* ---------- detail sheet ---------- */
 function detailItem(){const d=S.detail;if(!d)return null;if(d.src==='scan')return S.items.find(x=>x.id===d.id)||null;const s=S.saved.find(x=>x.id===d.id);return s?s.live||(s.live=norm(s.it,s.it.box,s.it.lang)):null}
-function openDetail(src,id){S.detail={src,id};S.tier='best';if(src==='scan'){S.sel=S.items.findIndex(x=>x.id===id);renderScan()}$('#scrim').hidden=false;$('#sheet').hidden=false;renderDetail();$('#sheet').scrollTop=0;setTimeout(()=>{const c=$('#sheet .shead button');c&&c.focus({preventScroll:true})},50)}
+function openDetail(src,id){S.detail={src,id};S.tier=tierOrder()[0];if(src==='scan'){S.sel=S.items.findIndex(x=>x.id===id);renderScan()}$('#scrim').hidden=false;$('#sheet').hidden=false;renderDetail();$('#sheet').scrollTop=0;setTimeout(()=>{const c=$('#sheet .shead button');c&&c.focus({preventScroll:true})},50)}
 function closeSheet(){S.detail=null;S.panel=null;$('#scrim').hidden=true;$('#sheet').hidden=true;if(S.sel>-1){S.sel=-1;renderScan()}}
 function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet();return}
  const fromScan=S.detail.src==='scan',sv=fromScan?!!savedFor(it):true,num=fromScan?S.items.indexOf(it)+1:0,saved=!fromScan&&S.saved.find(x=>x.id===S.detail.id);
@@ -641,7 +661,7 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
  <span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Distinctive piece: an exact match is likely':'Common style: expect close lookalikes'}</span>
  ${chips?`<div class="sec"><p class="lab">Refine the search. Tap to include or drop details.</p><div class="row" style="gap:8px">${chips}</div></div>`:''}
  <div class="sec"><p class="lab">Search text</p><div class="qrow"><input type="text" id="qIn" value="${esc(query(it,'best'))}" aria-label="Search text"><button class="iconbtn" data-act="copyQ" aria-label="Copy search text">${ico('copy',20)}</button></div>${it.custom?'<button class="chip" data-act="resetQ" style="margin-top:8px">Reset to suggested</button>':''}</div>
- <div class="sec"><div class="seg" role="group" aria-label="Where to shop">${[['best','Best match'],['less','For less'],['used','Pre-loved']].map(([k,l])=>`<button data-act="tier" data-t="${k}" aria-pressed="${S.tier===k}">${l}</button>`).join('')}</div>
+ <div class="sec"><div class="seg" role="group" aria-label="Where to shop">${tierOrder().map(k=>[k,{best:'Best match',less:'For less',used:'Pre-loved'}[k]]).map(([k,l])=>`<button data-act="tier" data-t="${k}" aria-pressed="${S.tier===k}">${l}</button>`).join('')}</div>
  <div class="row" style="margin-top:10px;justify-content:space-between"><span class="small mute">Price: <b style="color:var(--ink)">${esc(rangeText())}</b> · ${links.length} shop${links.length===1?'':'s'}</span><button class="chip" data-act="toSettings">Price & shops</button></div>
  <div class="shops">${links.length?links.map(l=>`<a class="shop" data-shop="${esc(l.id)}" href="${esc(l.u)}" target="_blank" rel="noopener"><span class="lg">${esc(l.n[0])}</span><span>${esc(l.n)}<small>${esc(l.host)}${l.pf?' · price filter on':''}${l.site?' · via Google':''}</small></span>${ico('arrow',18)}</a>`).join(''):`<div class="empty" style="padding:20px">No ${S.tier==='used'?'pre-loved':S.tier==='less'?'budget':''} shops are switched on. <button class="chip" data-act="toSettings" style="margin-top:8px">Manage shops</button></div>`}</div>
  <p class="small mute" style="margin-top:10px">Searching for “${esc(query(it,S.tier))}” in ${esc(r.label)}. Price filters apply where a shop supports them.</p></div>
@@ -661,7 +681,8 @@ function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.
  const pct=v=>v/r.cap*100;
  $('#setBody').innerHTML=`${acctCard()}
  <div class="setcard"><h2>Country</h2><p class="small mute">Sets the shops, currency and the language of search terms.</p>${seg('setRegion',S.region,Object.entries(R).map(([k,v])=>[k,v.label+' '+v.cur]))}</div>
- <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}</div>
+ <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}
+  <p class="lab" style="margin-top:16px">What brings you here</p><p class="small mute" style="margin:0 0 10px">Thrifting and reselling put pre-loved shops first.</p><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="What brings you here">${INTENTS.map(([v,e,l])=>`<button data-act="intent" data-v="${v}" aria-pressed="${intentOn()===v}"><span aria-hidden="true">${e}</span> ${esc(l)}</button>`).join('')}</div></div>
  <div class="setcard"><div class="row" style="justify-content:space-between"><h2>Price range</h2><b id="rangeOut" class="rangeout">${esc(rangeText())}</b></div>
   <p class="small mute">Applied on shops that support a price filter: Google, Amazon, eBay, Vinted and Trendyol.</p>
   <div class="dual" id="dual" style="--a:${pct(a)}%;--b:${pct(b)}%"><div class="track"></div><input type="range" id="pMin" min="0" max="${r.cap}" step="${r.step}" value="${a}" aria-label="Minimum price"><input type="range" id="pMax" min="0" max="${r.cap}" step="${r.step}" value="${b}" aria-label="Maximum price"></div>
@@ -705,6 +726,7 @@ document.addEventListener('click',async e=>{
   case'toSettings':closeSheet();go('settings');break;
   case'setRegion':S.region=t.dataset.v;S.shopFilter='';savePrefs();renderSettings();renderScan();break;
   case'setDept':S.dept=t.dataset.v;savePrefs();renderSettings();break;
+  case'intent':setIntent(t.dataset.v);break;
   case'resetPrice':S.price[S.region]=[0,reg().cap];savePrefs();renderSettings();break;
   case'shopsAll':setShops(reg().shops.map(s=>s.id));break;
   case'shopsNone':setShops([]);break;

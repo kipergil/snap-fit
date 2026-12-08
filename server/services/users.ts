@@ -106,5 +106,7 @@ export function publicUser(user: User) {
     currentPeriodEnd: user.current_period_end,
     hasBilling: Boolean(user.stripe_customer_id),
     testPlan: isMockSubscription(user.stripe_subscription_id),
+    intent: user.intent ?? null,
+    hasUtm: Boolean(user.utm_source || user.utm_campaign),
   };
 }
