@@ -4,6 +4,7 @@ import type {
   Country,
   Department,
   EventType,
+  Intent,
   Plan,
   UserStatus,
 } from "./enums.js";
@@ -31,6 +32,9 @@ export interface SnapStealUserRow {
   stripe_subscription_id: string | null;
   stripe_subscription_status: string | null;
   current_period_end: string | null;
+  intent: Intent | null;
+  utm_source: string | null;
+  utm_campaign: string | null;
   date_created: string | null;
   date_updated: string | null;
 }
@@ -122,6 +126,8 @@ export interface SnapStealEventRow {
   tier: string | null;
   query: string | null;
   region: Country | null;
+  intent: Intent | null;
+  utm_source: string | null;
   date_created: string | null;
 }
 

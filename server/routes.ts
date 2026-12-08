@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { COUNTRIES, PAID_PLANS, PLANS, type Country } from "../shared/enums.js";
+import { COUNTRIES, INTENTS, PAID_PLANS, PLANS, type Country } from "../shared/enums.js";
 import { planCatalog } from "../shared/plans.js";
 import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
 import { getCurrentUser, requireCurrentUser } from "./clerkAuth.js";
@@ -69,6 +69,12 @@ router.get(
   }),
 );
 
+const utmValue = z
+  .string()
+  .max(64)
+  .regex(/^[\w.\-+ ]*$/)
+  .nullish();
+
 const profilePatch = z.object({
   country: z.enum(COUNTRIES).optional(),
   department: z.enum(["", "any", "women", "men"]).optional(),
@@ -78,6 +84,9 @@ const profilePatch = z.object({
       shops: z.record(z.array(z.string().max(40)).max(60)).optional(),
     })
     .nullish(),
+  intent: z.enum(INTENTS).nullish(),
+  // First-touch attribution: only stored when the account has none yet.
+  utm: z.object({ source: utmValue, campaign: utmValue }).nullish(),
 });
 
 router.patch(
@@ -89,6 +98,11 @@ router.patch(
       ...(body.country && { country: body.country }),
       ...(body.department !== undefined && { department: body.department === "" ? "any" : body.department }),
       ...(body.prefs !== undefined && { prefs: body.prefs ?? null }),
+      ...(body.intent !== undefined && { intent: body.intent ?? null }),
+      ...(body.utm && !user.utm_source && !user.utm_campaign && {
+        utm_source: body.utm.source || null,
+        utm_campaign: body.utm.campaign || null,
+      }),
     });
     res.json({ user: publicUser(updated) });
   }),
