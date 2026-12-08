@@ -1,0 +1,33 @@
+name: Directus schema
+
+# Manual only. Creates any missing snapsteal_* collections, fields and relations
+# (never alters or deletes), then the SnapSteal Service policy/role.
+# Repo secrets needed: DIRECTUS_URL, DIRECTUS_ADMIN_EMAIL, DIRECTUS_ADMIN_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print the plan"
+        type: boolean
+        default: true
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: directus
+    env:
+      DIRECTUS_URL: ${{ secrets.DIRECTUS_URL }}
+      ADMIN_EMAIL: ${{ secrets.DIRECTUS_ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.DIRECTUS_ADMIN_PASSWORD }}
+      DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx tsx src/schema/apply.ts
+      - if: ${{ !inputs.dry_run }}
+        run: npx tsx src/permissions/apply.ts

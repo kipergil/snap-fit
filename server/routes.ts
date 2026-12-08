@@ -1,0 +1,300 @@
+import { Router, type Request } from "express";
+import { z } from "zod";
+import { COUNTRIES, PAID_PLANS, type Country } from "../shared/enums.js";
+import { planCatalog } from "../shared/plans.js";
+import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
+import { getCurrentUser, requireCurrentUser } from "./clerkAuth.js";
+import { config } from "./config.js";
+import { analyseImage } from "./lib/anthropic.js";
+import { directusConfigured } from "./lib/directus.js";
+import { guestKeys } from "./lib/guest.js";
+import { HttpError, route } from "./lib/http.js";
+import { billingConfigured, getStripe, priceFor } from "./lib/stripe.js";
+import { eventsBody, recordEvents } from "./services/events.js";
+import {
+  deleteAllScans,
+  deleteSaved,
+  deleteScan,
+  getScan,
+  listSaved,
+  listScans,
+  putSaved,
+  putScan,
+  savedInput,
+  scanInput,
+} from "./services/history.js";
+import { getQuota, reserveCall, settleCall, type Caller } from "./services/usage.js";
+import { deleteUser, publicUser, updateUser } from "./services/users.js";
+
+export const router = Router();
+
+async function callerFor(req: Request): Promise<Caller> {
+  const user = directusConfigured() ? await getCurrentUser(req) : null;
+  return { user, guest: guestKeys(req) };
+}
+
+/** Plan limits are only enforced (and shown) when both Clerk and Directus are configured. */
+const accountsOn = () => config().clerkEnabled && directusConfigured();
+
+const regionParam = (value: unknown): Country =>
+  typeof value === "string" && (COUNTRIES as readonly string[]).includes(value) ? (value as Country) : "uk";
+
+/* ---------- public config ---------- */
+
+router.get(
+  "/config",
+  route(async (_req, res) => {
+    const c = config();
+    res.json({
+      clerkPublishableKey: c.clerkEnabled ? c.CLERK_PUBLISHABLE_KEY : null,
+      accounts: accountsOn(),
+      billing: billingConfigured(),
+      plans: planCatalog(c.limits),
+      itemCallsPerScan: c.ITEM_CALLS_PER_SCAN,
+    });
+  }),
+);
+
+/* ---------- account / profile ---------- */
+
+router.get(
+  "/me",
+  route(async (req, res) => {
+    const caller = await callerFor(req);
+    const region = regionParam(req.query.region);
+    const quota = accountsOn() ? await getQuota(caller, caller.user?.country ?? region) : null;
+    res.json({ user: caller.user ? publicUser(caller.user) : null, quota });
+  }),
+);
+
+const profilePatch = z.object({
+  country: z.enum(COUNTRIES).optional(),
+  department: z.enum(["", "any", "women", "men"]).optional(),
+  prefs: z
+    .object({
+      price: z.record(z.tuple([z.number(), z.number()])).optional(),
+      shops: z.record(z.array(z.string().max(40)).max(60)).optional(),
+    })
+    .nullish(),
+});
+
+router.patch(
+  "/me",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    const body = profilePatch.parse(req.body);
+    const updated = await updateUser(user.id, {
+      ...(body.country && { country: body.country }),
+      ...(body.department !== undefined && { department: body.department === "" ? "any" : body.department }),
+      ...(body.prefs !== undefined && { prefs: body.prefs ?? null }),
+    });
+    res.json({ user: publicUser(updated) });
+  }),
+);
+
+/** Deletes SnapSteal's data for this user (scans, items, saved looks cascade). The Clerk account is the user's to delete in Clerk's profile screen. */
+router.delete(
+  "/me",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    const stripe = getStripe();
+    if (stripe && user.stripe_subscription_id && ["active", "trialing", "past_due"].includes(user.stripe_subscription_status ?? "")) {
+      await stripe.subscriptions.cancel(user.stripe_subscription_id).catch((e) => console.warn("Cancel on delete failed", e));
+    }
+    await deleteUser(user.id);
+    res.json({ deleted: true });
+  }),
+);
+
+/* ---------- scanning ---------- */
+
+const scanBody = z.object({
+  kind: z.enum(["outfit", "item"]),
+  region: z.enum(COUNTRIES),
+  dept: z.enum(["", "women", "men"]).default(""),
+  image: z.string().min(100).max(5_000_000),
+  scanId: z.string().max(64).nullish(),
+});
+
+router.post(
+  "/scan",
+  route(async (req, res) => {
+    const body = scanBody.parse(req.body);
+    const image = body.image.replace(/^data:image\/\w+;base64,/, "");
+    const prompt = body.kind === "outfit" ? scanPrompt(body.region, body.dept) : itemPrompt(body.region, body.dept);
+
+    if (!directusConfigured()) {
+      // Before accounts are set up the app still scans, unmetered, like before.
+      const result = await analyseImage(prompt, image);
+      res.json({ result: parseModelJson(result.text) ?? {}, quota: null });
+      return;
+    }
+
+    const caller = await callerFor(req);
+    const reservation = await reserveCall(caller, { kind: body.kind, region: body.region, scanClientId: body.scanId ?? null });
+    try {
+      const result = await analyseImage(prompt, image);
+      await settleCall(reservation, {
+        status: resultStatus(body.kind, result.text),
+        model: result.model,
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+      });
+      const quota = accountsOn() ? await getQuota(caller, caller.user?.country ?? body.region) : null;
+      res.json({ result: parseModelJson(result.text) ?? {}, quota });
+    } catch (error) {
+      await settleCall(reservation, { status: "failed", error: error instanceof Error ? error.message : String(error) }).catch(
+        () => undefined,
+      );
+      throw error;
+    }
+  }),
+);
+
+/* ---------- history ---------- */
+
+router.get(
+  "/scans",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json({ scans: await listScans(user.id) });
+  }),
+);
+
+router.get(
+  "/scans/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json({ scan: await getScan(user.id, req.params.clientId) });
+  }),
+);
+
+router.put(
+  "/scans/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json(await putScan(user.id, req.params.clientId, scanInput.parse(req.body)));
+  }),
+);
+
+router.delete(
+  "/scans/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    await deleteScan(user.id, req.params.clientId);
+    res.json({ deleted: true });
+  }),
+);
+
+router.delete(
+  "/scans",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    await deleteAllScans(user.id);
+    res.json({ deleted: true });
+  }),
+);
+
+/* ---------- saved looks ---------- */
+
+router.get(
+  "/saved",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json({ saved: await listSaved(user.id) });
+  }),
+);
+
+router.put(
+  "/saved/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json(await putSaved(user.id, req.params.clientId, savedInput.parse(req.body)));
+  }),
+);
+
+router.delete(
+  "/saved/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    await deleteSaved(user.id, req.params.clientId);
+    res.json({ deleted: true });
+  }),
+);
+
+/* ---------- KPI events ---------- */
+
+router.post(
+  "/events",
+  route(async (req, res) => {
+    if (!directusConfigured()) {
+      res.status(204).end();
+      return;
+    }
+    const body = eventsBody.parse(req.body);
+    const events = "events" in body ? body.events : [body];
+    await recordEvents(await callerFor(req), events);
+    res.status(204).end();
+  }),
+);
+
+/* ---------- billing ---------- */
+
+const checkoutBody = z.object({ plan: z.enum(PAID_PLANS) });
+
+router.post(
+  "/billing/checkout",
+  route(async (req, res) => {
+    const stripe = getStripe();
+    if (!stripe || !billingConfigured()) throw new HttpError(503, "Upgrades aren't available yet.");
+    const user = await requireCurrentUser(req);
+    const { plan } = checkoutBody.parse(req.body);
+
+    // One subscription per user: plan changes and cancellations go through the portal.
+    if (user.plan !== "free" && ["active", "trialing", "past_due"].includes(user.stripe_subscription_status ?? "")) {
+      throw new HttpError(409, "You already have a plan. Change it in Manage billing.", { needs: "portal" });
+    }
+
+    const price = priceFor(plan, user.country);
+    if (!price) throw new HttpError(503, "That plan isn't available yet.");
+
+    let customerId = user.stripe_customer_id;
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: user.email ?? undefined,
+        name: user.full_name ?? undefined,
+        metadata: { snapsteal_user_id: user.id, clerk_user_id: user.clerk_user_id },
+      });
+      customerId = customer.id;
+      await updateUser(user.id, { stripe_customer_id: customerId });
+    }
+
+    const base = config().APP_BASE_URL.replace(/\/$/, "");
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer: customerId,
+      client_reference_id: user.id,
+      line_items: [{ price, quantity: 1 }],
+      allow_promotion_codes: true,
+      subscription_data: { metadata: { snapsteal_user_id: user.id, plan } },
+      success_url: `${base}/?checkout=success`,
+      cancel_url: `${base}/?checkout=cancel`,
+    });
+    res.json({ url: session.url });
+  }),
+);
+
+router.post(
+  "/billing/portal",
+  route(async (req, res) => {
+    const stripe = getStripe();
+    if (!stripe) throw new HttpError(503, "Billing isn't available yet.");
+    const user = await requireCurrentUser(req);
+    if (!user.stripe_customer_id) throw new HttpError(400, "You don't have a plan to manage yet.");
+    const session = await stripe.billingPortal.sessions.create({
+      customer: user.stripe_customer_id,
+      return_url: `${config().APP_BASE_URL.replace(/\/$/, "")}/?billing=return`,
+    });
+    res.json({ url: session.url });
+  }),
+);
