@@ -434,7 +434,11 @@ function loadScript(src,attrs={}){return new Promise((res,rej)=>{const s=documen
 async function loadClerk(pk){let host='';try{host=atob(pk.split('_')[2]).replace(/\$$/,'')}catch(e){}if(!/^[a-z0-9.-]+$/i.test(host))throw new Error('Bad Clerk key');
  const base=`https://${host}/npm`;
  await Promise.all([loadScript(`${base}/@clerk/ui@1/dist/ui.browser.js`),window.Clerk?null:loadScript(`${base}/@clerk/clerk-js@6/dist/clerk.browser.js`,{'data-clerk-publishable-key':pk})]);
- await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}})}
+ /* Sign-in lives in a modal on this page, so OAuth (Google) returns here (/#/sso-callback), not to Clerk's hosted accounts pages */
+ const home=location.origin+'/';
+ await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor},signInUrl:home,signUpUrl:home,signInFallbackRedirectUrl:home,signUpFallbackRedirectUrl:home});
+ if(/sso-callback/.test(location.hash)){try{await window.Clerk.handleRedirectCallback({signInFallbackRedirectUrl:home,signUpFallbackRedirectUrl:home},async()=>{})}catch(e){console.warn('Sign-in callback failed',e);toast('Sign-in didn\'t finish. Please try again.')}
+  history.replaceState(null,'',location.pathname+location.search)}}
 async function importLocal(){const k='imported:'+Acct.user.id;if(ls.get(k,false))return;const sc=ls.get('scans',[]),sv=ls.get('saved',[]);
  for(const o of sc.slice().reverse())if(o&&o.id&&o.img)await Store.put('scans',o);
  for(const o of sv.slice().reverse())if(o&&o.id&&o.it)await Store.put('saved',o);
