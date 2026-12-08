@@ -176,6 +176,23 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s}
 .sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(18px)}
 @media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
+.acct{padding:0 5px 0 12px;gap:8px}.acct.out{padding:0 14px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:600;overflow:hidden;flex:none}
+.av img{width:100%;height:100%;object-fit:cover}
+.usage{font-size:13px;color:var(--mute)}.usage.low{color:var(--acc);font-weight:600}
+#prefsBtn span{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){#prefsBtn{padding:0 10px}#prefsBtn span{display:none}.acct .usage b{display:none}}
+.meter{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin:14px 0 6px}
+.meter i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.acctrow{display:flex;align-items:center;gap:12px}.acctrow .av{width:48px;height:48px;font-size:18px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.plans{display:grid;gap:12px;margin-top:16px}
+.plan{border:1.5px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:6px;justify-items:start}
+.plan.cur{border-color:var(--ink)}.plan.hot{border-color:var(--acc)}
+.plan .row{width:100%;justify-content:space-between}
+.plan .pr{font:22px/1.1 "DM Serif Display",Georgia,serif}
+.plan ul{margin:2px 0 6px;padding-left:18px;color:var(--mute);font-size:14px}
+.note .chip{margin-top:8px}
 </style>
 </head>
 <body>
@@ -188,6 +205,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
     <button class="tab" data-view="settings">Settings</button>
   </nav>
   <button class="pill" id="prefsBtn" aria-label="Shopping settings"></button>
+  <button class="pill acct" id="acctBtn" hidden></button>
 </header>
 
 <main>
@@ -373,13 +391,95 @@ const Store={db:null,id:null,
  async init(){try{if(!window.claude)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(db&&user){const id=await user.id();if(id){this.db=db;this.id=id}}}catch(e){this.db=null}},
  base(){return this.db.doc(`data/users/${this.id}/profile`)},
  fail(){this.db=null},
- async prefs(){if(this.db){try{const s=await timeout(this.base().get(),10000);return s.exists?s.data():{}}catch(e){this.fail()}}return ls.get('prefs',{})},
- async savePrefs(p){ls.set('prefs',p);if(this.db){try{await this.base().set(p)}catch(e){}}},
- async list(c){if(this.db){try{const s=await timeout(this.base().collection(c).orderBy('t','desc').limit(c==='scans'?24:300).get(),10000);return s.docs.map(d=>({...d.data(),id:d.id}))}catch(e){this.fail()}}return ls.get(c,[])},
+ /* api: signed in on the hosted site, so data lives in the SnapSteal account (Directus via /api) */
+ api:false,
+ async prefs(){if(this.db){try{const s=await timeout(this.base().get(),10000);return s.exists?s.data():{}}catch(e){this.fail()}}
+  if(this.api&&Acct.user){const u=Acct.user,p=u.prefs||{},l=ls.get('prefs',{});return{region:u.country,dept:u.department==='any'?'':u.department,price:p.price||l.price||{},shops:p.shops||l.shops||{}}}
+  return ls.get('prefs',{})},
+ async savePrefs(p){ls.set('prefs',p);if(this.db){try{await this.base().set(p)}catch(e){}}
+  if(this.api){try{const d=await api('/me',{method:'PATCH',body:{country:p.region,department:p.dept,prefs:{price:p.price,shops:p.shops}}});Acct.user=d.user}catch(e){}}},
+ async list(c){if(this.db){try{const s=await timeout(this.base().collection(c).orderBy('t','desc').limit(c==='scans'?24:300).get(),10000);return s.docs.map(d=>({...d.data(),id:d.id}))}catch(e){this.fail()}}
+  if(this.api){try{return(await api('/'+c))[c]||[]}catch(e){toast(c==='scans'?'Couldn\'t load your history':'Couldn\'t load your saved pieces');return[]}}
+  return ls.get(c,[])},
  async put(c,o){if(this.db){try{await this.base().collection(c).doc(o.id).set(o);return true}catch(e){if(e&&e.code==='quota_exceeded'){toast('Storage is full. Delete some saved items.');return false}this.fail()}}
+  if(this.api){try{await api(`/${c}/${enc(o.id)}`,{method:'PUT',body:c==='scans'?
+   {region:o.region,dept:o.dept||'',lang:o.lang,w:o.w,h:o.h,img:o.img,thumb:o.thumb||null,faces:o.faces||[],quality:o.quality||null,items:o.items||[]}:
+   {scanId:o.scan||null,itemId:o.src,region:o.region,crop:o.crop||'',it:o.it}});return true}catch(e){toast('Couldn\'t save that to your account');return false}}
   const a=ls.get(c,[]).filter(x=>x.id!==o.id);a.unshift(o);while(a.length&&!ls.set(c,a.slice(0,c==='scans'?6:120)))a.pop();return true},
- async del(c,id){if(this.db){try{await this.base().collection(c).doc(id).delete();return}catch(e){this.fail()}}ls.set(c,ls.get(c,[]).filter(x=>x.id!==id))}
+ async del(c,id){if(this.db){try{await this.base().collection(c).doc(id).delete();return}catch(e){this.fail()}}
+  if(this.api){try{await api(`/${c}/${enc(id)}`,{method:'DELETE'})}catch(e){toast('Couldn\'t delete that')}return}
+  ls.set(c,ls.get(c,[]).filter(x=>x.id!==id))}
 };
+
+/* ---------- hosted site: API, accounts, plans ---------- */
+function guestId(){let g=ls.get('guest',null);if(!g||!/^[A-Za-z0-9-]{8,64}$/.test(g)){g=(crypto.randomUUID?crypto.randomUUID():uid()+uid()+uid()+uid());ls.set('guest',g)}return g}
+async function authToken(){try{return Acct.clerk&&Acct.clerk.session?await Acct.clerk.session.getToken():null}catch(e){return null}}
+async function api(path,{method='GET',body,keepalive}={}){const h={'X-Guest-Id':guestId()},t=await authToken();if(t)h.Authorization='Bearer '+t;if(body!==undefined)h['Content-Type']='application/json';
+ const r=await fetch('/api'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined,keepalive});let d=null;try{d=await r.json()}catch(e){}
+ if(!r.ok)throw{...(d||{}),status:r.status,code:r.status===429?'rate_limited':'error',message:(d&&d.message)||'HTTP '+r.status};return d||{}}
+function track(type,x={}){if(!Acct.cfg)return;api('/events',{method:'POST',body:{type,region:S.region,...x},keepalive:true}).catch(()=>{})}
+const Acct={cfg:null,clerk:null,user:null,quota:null,uid:null,
+ on(){return!!(this.cfg&&this.cfg.accounts)},
+ async boot(){try{this.cfg=await api('/config')}catch(e){return}
+  await this.refresh();
+  if(this.cfg.clerkPublishableKey){try{await loadClerk(this.cfg.clerkPublishableKey);this.clerk=window.Clerk;this.clerk.addListener(()=>this.changed());await this.changed()}catch(e){console.warn('Sign-in is unavailable',e)}}
+  renderAcct();await afterCheckout()},
+ async changed(){const id=this.clerk&&this.clerk.user?this.clerk.user.id:null;if(id===this.uid)return;this.uid=id;
+  await this.refresh();Store.api=!!(this.user&&this.on());if(Store.api)await importLocal();await loadAll();renderAcct();
+  if(this.user&&S.retry&&this.quota&&this.quota.remaining>0){const b=S.retry;closeSheet();startScan(b)}},
+ async refresh(){try{const d=await api('/me?region='+S.region);this.user=d.user;this.quota=d.quota}catch(e){this.user=null}renderAcct()}
+};
+function loadClerk(pk){return new Promise((res,rej)=>{let host='';try{host=atob(pk.split('_')[2]).replace(/\$$/,'')}catch(e){}if(!/^[a-z0-9.-]+$/i.test(host))return rej(new Error('Bad Clerk key'));
+ const s=document.createElement('script');s.src=`https://${host}/npm/@clerk/clerk-js@5/dist/clerk.browser.js`;s.async=true;s.crossOrigin='anonymous';s.setAttribute('data-clerk-publishable-key',pk);
+ s.onload=()=>window.Clerk.load().then(res,rej);s.onerror=rej;document.head.appendChild(s)})}
+async function importLocal(){const k='imported:'+Acct.user.id;if(ls.get(k,false))return;const sc=ls.get('scans',[]),sv=ls.get('saved',[]);
+ for(const o of sc.slice().reverse())if(o&&o.id&&o.img)await Store.put('scans',o);
+ for(const o of sv.slice().reverse())if(o&&o.id&&o.it)await Store.put('saved',o);
+ ls.set(k,true);if(sc.length||sv.length)toast('Your scans and saved pieces are now in your account')}
+const planName=id=>((Acct.cfg&&Acct.cfg.plans||[]).find(p=>p.id===id)||{name:id}).name;
+function quotaText(q){if(!q)return'';if(q.remaining<=0)return q.window==='hour'?'Hourly limit reached':'No scans left';return`${q.remaining} scan${q.remaining===1?'':'s'} left${q.window==='day'?' today':q.window==='hour'?' this hour':''}`}
+function resetText(q){if(!q)return'';if(q.window==='total')return`Guests get ${q.limit} free scans. Sign in for free scans every day.`;if(q.window==='day')return'Your scans reset at midnight.';
+ return q.resetsAt?`Your next scan frees up at ${new Date(q.resetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`:''}
+const avatar=u=>u.avatarUrl&&/^https:\/\//.test(u.avatarUrl)?`<img src="${esc(u.avatarUrl)}" alt="">`:esc((u.fullName||u.email||'?').trim()[0].toUpperCase());
+function renderAcct(){const b=$('#acctBtn');if(!b)return;const u=Acct.user,q=Acct.quota;
+ if(!Acct.cfg||(!u&&!Acct.clerk&&!q)){b.hidden=true}else{b.hidden=false;
+  const left=q?`<span class="usage${q.remaining<=1?' low':''}">${esc(q.remaining)}<b> left</b></span>`:'';
+  b.className='pill acct'+(u?'':' out');b.innerHTML=u?`${left}<span class="av">${avatar(u)}</span>`:`${left}${Acct.clerk?'<span>Sign in</span>':''}`;
+  b.setAttribute('aria-label',[u?'Your account':Acct.clerk?'Sign in':'Scans',quotaText(q)].filter(Boolean).join(', '))}
+ if(S.view==='settings'&&!document.activeElement?.matches?.('#shopQ'))renderSettings()}
+function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t available yet');return}track('signin_prompt');Acct.clerk.openSignIn({})}
+function openPlans(reason){closeSheet();S.panel='plans';S.planReason=reason||'';track('plans_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPlans();$('#sheet').scrollTop=0}
+function renderPlans(){const el=$('#sheet'),u=Acct.user,cur=u?u.plan:'guest',q=Acct.quota,plans=(Acct.cfg&&Acct.cfg.plans||[]).filter(p=>p.id!=='guest');
+ const lim=p=>`${p.scans} scan${p.scans===1?'':'s'} ${p.window==='hour'?'an hour':p.window==='day'?'a day':'in total'}`;
+ const head=S.planReason==='limit'?`<h2>${q&&q.plan==='premium'?'You\'re scanning fast':'You\'ve used your scans'}</h2><p class="mute">${esc(resetText(q))}</p>`:'<h2>Plans</h2><p class="mute">Every plan gets all shops, price filters, saved pieces and history.</p>';
+ el.innerHTML=`<div class="shead"><span class="small mute">SnapSteal plans</span><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></div>${head}
+ <div class="plans">${plans.map(p=>{const price=p.price?p.price[S.region]||p.price.uk:'Free',hot=p.id==='premium'?' acc':'';let cta='';
+  if(p.id===cur)cta='<span class="badge">Your plan</span>';
+  else if(!u)cta=Acct.clerk?`<button class="btn sm${hot}" data-act="signin">${p.id==='free'?'Sign in free':'Sign in to upgrade'}</button>`:'';
+  else if(p.id==='free')cta=u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':'';
+  else if(u.plan!=='free')cta='<button class="btn sm ghost" data-act="portal">Switch in Manage billing</button>';
+  else cta=Acct.cfg.billing?`<button class="btn sm${hot}" data-act="checkout" data-plan="${esc(p.id)}">Get ${esc(p.name)}</button>`:'<span class="small mute">Coming soon</span>';
+  return`<div class="plan${p.id===cur?' cur':''}${p.id==='premium'?' hot':''}"><div class="row"><h3>${esc(p.name)}</h3><span class="pr">${esc(price)}</span></div><b>${esc(lim(p))}</b><ul>${p.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${cta}</div>`}).join('')}</div>
+ <p class="small mute" style="margin-top:12px">Paid plans renew monthly. Cancel any time in Manage billing.</p>`}
+function acctCard(){if(!Acct.cfg||(!Acct.on()&&!Acct.quota))return'';const u=Acct.user,q=Acct.quota;
+ const meter=q?`<div class="meter" role="progressbar" aria-label="Scans used" aria-valuemin="0" aria-valuemax="${q.limit}" aria-valuenow="${q.used}"><i style="width:${q.limit?Math.min(100,q.used/q.limit*100):100}%"></i></div><p class="small mute" style="margin:0">${esc(quotaText(q))} · ${esc(q.used)} of ${esc(q.limit)} used${q.window!=='total'?' · '+esc(resetText(q)):''}</p>`:'';
+ if(!u)return`<div class="setcard"><h2>Account</h2><p class="small mute">You're scanning as a guest.${Acct.on()?' Sign in for free scans every day, with your saved pieces and history on every device.':''}</p>${meter}<div class="btnrow">${Acct.clerk?'<button class="btn sm acc" data-act="signin">Sign in or create account</button>':''}${Acct.on()?'<button class="btn sm ghost" data-act="plans">See plans</button>':''}</div></div>`;
+ return`<div class="setcard"><div class="acctrow"><span class="av">${avatar(u)}</span><div><h2 style="margin:0">${esc(u.fullName||u.email||'Your account')}</h2><p class="small mute" style="margin:0">${esc(u.fullName?u.email||'':'')}</p></div></div>
+ <p style="margin:16px 0 0"><b>${esc(planName(u.plan))} plan</b>${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· paid until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString())}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
+ <div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Plans</button>'}${u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
+ <div class="btnrow"><button class="chip" data-act="delAcct">Delete my SnapSteal data</button></div></div>`}
+async function checkout(plan){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan}});location.href=d.url}catch(e){if(e.needs==='portal')return portal();toast(e.message||'Couldn\'t start checkout')}}
+async function portal(){try{const d=await api('/billing/portal',{method:'POST'});location.href=d.url}catch(e){toast(e.message||'Couldn\'t open billing')}}
+async function stashPending(){if(!S.retry)return;try{const u=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(S.retry)});sessionStorage.setItem('snapfit:pending',u)}catch(e){}}
+async function afterCheckout(){const p=new URLSearchParams(location.search),c=p.get('checkout');if(!c&&!p.get('billing'))return;history.replaceState(null,'',location.pathname);
+ if(c==='success'){toast('Payment received. Updating your plan…');for(let i=0;i<8&&Acct.user&&Acct.user.plan==='free';i++){await new Promise(r=>setTimeout(r,1500));await Acct.refresh()}
+  toast(Acct.user&&Acct.user.plan!=='free'?`You're on ${planName(Acct.user.plan)}. Happy scanning!`:'Your plan will update in a moment.')}
+ else if(c==='cancel')toast('Checkout cancelled');else await Acct.refresh();
+ let u=null;try{u=sessionStorage.getItem('snapfit:pending');sessionStorage.removeItem('snapfit:pending')}catch(e){}
+ if(u&&c==='success'&&Acct.quota&&Acct.quota.remaining>0){try{const b=await(await fetch(u)).blob();startScan(new File([b],'photo.jpg',{type:'image/jpeg'}))}catch(e){}}}
+function applyPrefs(p){if(p&&R[p.region])S.region=p.region;if(p&&['','women','men'].includes(p.dept))S.dept=p.dept||'';if(p&&p.price&&typeof p.price==='object')S.price=p.price;if(p&&p.shops&&typeof p.shops==='object')for(const k of Object.keys(R))if(Array.isArray(p.shops[k]))S.shops[k]=p.shops[k].map(String)}
+async function loadAll(){applyPrefs(await Store.prefs());const[sv,sc]=await Promise.all([Store.list('saved'),Store.list('scans')]);
+ S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.scans=(sc||[]).filter(s=>s&&s.img);renderPrefsBtn();renderSaved();renderHistory();if(S.view==='settings')renderSettings()}
 
 /* ---------- helpers ---------- */
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2200)}
@@ -393,9 +493,9 @@ function shopURL(s,q,kind){let u=s.u.startsWith('site:')?`https://www.google.com
 function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}
 async function toJpeg(file,max=1280){const u=URL.createObjectURL(file);const img=await loadImg(u);const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);return new Promise(r=>c.toBlob(r,'image/jpeg',0.86))}
 function cropCanvas(b,max,pad=0.08){const img=S.photo.img,W=S.photo.w,H=S.photo.h;let x=(b[0]-b[2]*pad)*W,y=(b[1]-b[3]*pad)*H,w=b[2]*(1+2*pad)*W,h=b[3]*(1+2*pad)*H;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(W-x,w);h=Math.min(H-y,h);const k=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(img,x,y,w,h,0,0,c.width,c.height);return c}
-function historyImage(){const img=S.photo.img,W=S.photo.w,H=S.photo.h;let max=720,out='';for(let n=0;n<3;n++){const k=Math.min(1,max/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+function historyImage(max=720,lim=200000){const img=S.photo.img,W=S.photo.w,H=S.photo.h;let out='';for(let n=0;n<3;n++){const k=Math.min(1,max/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
  for(const f of S.faces){const fx=f[0]*c.width,fy=f[1]*c.height,fw=f[2]*c.width,fh=f[3]*c.height;if(fw<2||fh<2)continue;const t=document.createElement('canvas');t.width=8;t.height=Math.max(1,Math.round(8*fh/fw));t.getContext('2d').drawImage(c,fx,fy,fw,fh,0,0,t.width,t.height);x.imageSmoothingEnabled=false;x.drawImage(t,0,0,t.width,t.height,fx,fy,fw,fh);x.imageSmoothingEnabled=true}
- out=c.toDataURL('image/jpeg',0.72);if(out.length<200000)break;max=Math.round(max*0.75)}return out}
+ out=c.toDataURL('image/jpeg',0.72);if(out.length<lim)break;max=Math.round(max*0.75)}return out}
 function bgCrop(b,T,url){const W=S.photo?S.photo.w:600,H=S.photo?S.photo.h:900,bw=Math.max(b[2],0.03)*W*1.15,bh=Math.max(b[3],0.03)*H*1.15,s=Math.min(T.w/bw,T.h/bh),cx=(b[0]+b[2]/2)*W*s,cy=(b[1]+b[3]/2)*H*s;
  return `background-image:url('${String(url).replace(/'/g,"%27")}');background-size:${W*s}px ${H*s}px;background-position:${T.w/2-cx}px ${T.h/2-cy}px`}
 
@@ -412,7 +512,7 @@ function query(it,kind){const r=reg(),o=it.on||{},p=[];
  it.keywords.forEach((k,i)=>{if(o.kw&&o.kw[i]&&(kind==='best'||i===0))p.push(k)});
  if(kind==='best'&&o.fit&&it.fit)p.push(it.fit);
  p.push(it.noun||it.name);return p.join(' ').replace(/\s+/g,' ').trim()}
-function shopLinks(it,kind){const q=query(it,kind),on=enabled(),[a,b]=priceOn();return reg().shops.filter(s=>on.has(s.id)&&s.tiers.includes(kind)).map(s=>({n:s.n,u:shopURL(s,q,kind),host:s.host,pf:!!(s.price&&(a||b)),site:s.u.startsWith('site:')})).filter(l=>l.u.startsWith('https://'))}
+function shopLinks(it,kind){const q=query(it,kind),on=enabled(),[a,b]=priceOn();return reg().shops.filter(s=>on.has(s.id)&&s.tiers.includes(kind)).map(s=>({id:s.id,n:s.n,u:shopURL(s,q,kind),host:s.host,pf:!!(s.price&&(a||b)),site:s.u.startsWith('site:')})).filter(l=>l.u.startsWith('https://'))}
 
 /* ---------- AI ---------- */
 function scanPrompt(){const r=reg(),d=S.dept;return `You identify clothing in photos for a shopping app used in ${r.label}.
@@ -423,14 +523,17 @@ ${r.lang!=='English'?`Write noun, colour, material, fit and keywords in ${r.lang
 function onePrompt(){const r=reg();return `This image is a crop around one clothing item, shoe, bag or accessory, for a shopping app used in ${r.label}.${S.dept?` The shopper wants ${S.dept}'s clothing.`:''}
 Return ONLY JSON: {"item":{"name":"short retail-style product name in English","category":"outerwear|top|bottom|dress|shoes|bag|accessory","noun":"","colour":"","material":"","fit":"","keywords":["up to 3"],"brand":null,"match":"distinctive|common","details":"under 12 words, English"}}
 ${r.lang!=='English'?`Write noun, colour, material, fit and keywords in ${r.lang}.\n`:''}If the crop shows no wearable item, return {"item":null}.`}
-async function ask(prompt,blob){const o={images:[blob],modelTier:'default'};let v=AI.json?await AI.json(prompt,o):(await AI(prompt,o)).text;if(typeof v==='string'){const m=v.match(/\{[\s\S]*\}/);v=m?JSON.parse(m[0]):{}}return v||{}}
-function aiError(e){const c=e&&e.code;return c==='not_granted'?'Photo analysis needs your permission. Try again and allow it.':c==='rate_limited'?'Too many scans in a short time. Wait a minute and try again.':'Couldn\'t analyse that photo. Try again or use another photo.'}
+const toB64=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(b)});
+async function ask(kind,blob){
+ if(AI&&AI.hosted){const d=await api('/scan',{method:'POST',body:{kind,region:S.region,dept:S.dept,image:await toB64(blob),scanId:S.scanId}});if(d.quota){Acct.quota=d.quota;renderAcct()}return d.result||{}}
+ const prompt=kind==='outfit'?scanPrompt():onePrompt(),o={images:[blob],modelTier:'default'};let v=AI.json?await AI.json(prompt,o):(await AI(prompt,o)).text;if(typeof v==='string'){const m=v.match(/\{[\s\S]*\}/);v=m?JSON.parse(m[0]):{}}return v||{}}
+function aiError(e){const c=e&&e.code;if(e&&e.status&&e.status!==429&&e.message&&!/^HTTP /.test(e.message))return e.message;return c==='not_granted'?'Photo analysis needs your permission. Try again and allow it.':c==='rate_limited'?'Too many scans in a short time. Wait a minute and try again.':'Couldn\'t analyse that photo. Try again or use another photo.'}
 
 /* ---------- scan flow ---------- */
 async function setPhoto(url){const img=await loadImg(url);S.photo={url,img,w:img.naturalWidth,h:img.naturalHeight};$('#photo').src=url}
 async function startScan(file){
  if(!file||!file.type||!file.type.startsWith('image/')){toast('Choose an image file');return}
- closeSheet();S.preparing=true;S.busy=false;S.items=[];S.err='';go('scan');
+ closeSheet();S.preparing=true;S.busy=false;S.items=[];S.err='';S.retry=null;go('scan');
  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
  const blob=await toJpeg(file).catch(()=>null);if(!blob){S.preparing=false;renderScan();toast('Couldn\'t read that image. Try a JPEG or PNG.');return}
  S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.lang=reg().lang;S.drawing=false;
@@ -439,22 +542,26 @@ async function startScan(file){
  if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapSteal on claude.ai while signed in, or try the sample outfit.';renderScan();return}
  S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();
  const steps=[[5000,'Reading colours and fabrics…'],[11000,'Writing shop searches…'],[20000,'Almost there…']].map(([ms,t])=>setTimeout(()=>{if(S.busy)$('#busyText').textContent=t},ms));
- try{const v=await ask(scanPrompt(),blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));
+ try{const v=await ask('outfit',blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));
   S.faces=(Array.isArray(v.faces)?v.faces:[]).filter(f=>Array.isArray(f)&&f.length===4).map(f=>f.map(n=>Math.min(1,Math.max(0,+n||0))));
   S.quality=['blurry','dark','cropped','no_person'].includes(v.quality)?v.quality:'good';
   if(S.items.length)saveScan();
- }catch(e){S.err=aiError(e)}
+ }catch(e){if(e&&e.status===402){S.retry=blob;if(e.quota){Acct.quota=e.quota;renderAcct()}S.err=e.message||'You\'ve used your scans for now.';track('limit_hit');if(e.needs!=='wait')setTimeout(()=>openPlans('limit'),400)}else S.err=aiError(e)}
  steps.forEach(clearTimeout);S.busy=false;renderScan();
 }
 async function demo(){closeSheet();go('scan');S.scanId=null;S.err='';S.quality='good';S.faces=[];S.lang='English';S.drawing=false;await setPhoto(DEMO_URL);S.items=DEMO.map(x=>norm(x,null,'English'));S.sel=-1;S.filter='all';renderScan();toast('Sample outfit loaded')}
 async function saveScan(){if(!S.scanId||!S.photo)return;let img;try{img=historyImage()}catch(e){return}
- const o={id:S.scanId,t:Date.now(),region:S.region,lang:S.lang,w:S.photo.w,h:S.photo.h,img,items:S.items.map(({on,custom,...x})=>x),faces:S.faces};
+ let thumb;if(Store.api)try{thumb=historyImage(240,40000)}catch(e){}
+ const o={id:S.scanId,t:Date.now(),region:S.region,dept:S.dept,lang:S.lang,quality:S.quality,w:S.photo.w,h:S.photo.h,img,thumb,items:S.items.map(({on,custom,...x})=>x),faces:S.faces};
  S.scans=[o,...S.scans.filter(s=>s.id!==o.id)];await Store.put('scans',o);renderHistory()}
-async function openScan(id){const s=S.scans.find(x=>x.id===id);if(!s)return;closeSheet();go('scan');await setPhoto(s.img);S.scanId=s.id;S.items=(s.items||[]).map(x=>norm(x,x.box,s.lang));S.faces=s.faces||[];S.lang=s.lang||'English';S.sel=-1;S.filter='all';S.err='';S.quality='good';renderScan()}
+async function openScan(id){const s=S.scans.find(x=>x.id===id);if(!s)return;closeSheet();go('scan');track('scan_open',{scanId:id});
+ if(s.full===false&&Store.api){try{Object.assign(s,(await api('/scans/'+enc(id))).scan)}catch(e){toast('Showing a smaller copy of this photo')}}
+ await setPhoto(s.img);S.scanId=s.id;S.items=(s.items||[]).map(x=>norm(x,x.box,s.lang));S.faces=s.faces||[];S.lang=s.lang||'English';S.sel=-1;S.filter='all';S.err='';S.retry=null;S.quality=s.quality||'good';renderScan()}
 async function identifyDraft(){const b=S.draft;if(!b||!AI||!AIimg){toast('Photo analysis isn\'t available here');return}
+ if(AI.hosted&&!S.scanId){toast('Add item works on photos you scan yourself');return}
  const c=cropCanvas(b,768,0.02);let blob;try{blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.88))}catch(e){toast('Couldn\'t read that area');return}
  S.drawing=false;S.busy=true;renderScan();$('#busyText').textContent='Identifying that item…';
- try{const v=await ask(onePrompt(),blob);if(v.item&&(v.item.name||v.item.noun)){const it=norm(v.item,b);S.items.push(it);S.filter='all';S.sel=S.items.length-1;saveScan();toast('Item added')}else toast('No clothing found in that area')}catch(e){toast(aiError(e))}
+ try{const v=await ask('item',blob);if(v.item&&(v.item.name||v.item.noun)){const it=norm(v.item,b);S.items.push(it);S.filter='all';S.sel=S.items.length-1;saveScan();toast('Item added')}else toast('No clothing found in that area')}catch(e){toast(aiError(e))}
  S.busy=false;S.draft=null;renderScan();if(S.sel>-1)openDetail('scan',S.items[S.sel].id)}
 
 /* ---------- rendering ---------- */
@@ -477,7 +584,7 @@ function renderScan(){
  tg.innerHTML=vis.map(({it,i})=>{const b=it.box,c=it.pt||[b[0]+b[2]/2,b[1]+b[3]/2];return `<button class="tag${i===S.sel?' on':''}" data-act="pick" data-i="${i}" style="left:${c[0]*100}%;top:${c[1]*100}%" aria-label="${i+1}: ${esc(it.name)}">${i+1}</button>`}).join('');
  const sel=S.items[S.sel];$('#hl').innerHTML=sel&&!S.drawing&&!S.busy?`<div class="hl" style="left:${sel.box[0]*100}%;top:${sel.box[1]*100}%;width:${sel.box[2]*100}%;height:${sel.box[3]*100}%"></div>`:'';
  const tips={blurry:'The photo looks blurry. A sharper shot finds closer matches.',dark:'The photo is quite dark. Better light helps with colours.',cropped:'Part of the outfit is cut off. A full-length shot finds more pieces.',no_person:'No one is wearing the clothes here. Flat-lays work, but results may be broader.'};
- let notes='';if(S.err)notes+=`<div class="note err">${esc(S.err)}</div>`;else if(!S.busy&&S.quality!=='good')notes+=`<div class="note">${esc(tips[S.quality])}</div>`;
+ let notes='';if(S.err)notes+=`<div class="note err">${esc(S.err)}${S.retry?'<br><button class="chip" data-act="retry">Try again</button>':''}</div>`;else if(!S.busy&&S.quality!=='good')notes+=`<div class="note">${esc(tips[S.quality])}</div>`;
  if(!S.busy&&S.items.length&&S.lang!==reg().lang)notes+=`<div class="note">These searches were written in ${esc(S.lang)}. Rescan the photo to get ${esc(reg().lang)} searches for ${esc(reg().label)} shops.</div>`;
  if(!S.busy&&!S.err&&S.items.length&&!S.scanId)notes+=`<div class="note">This is a sample with ready-made results. Upload your own photo to run a live scan.</div>`;
  $('#notes').innerHTML=notes;
@@ -504,7 +611,7 @@ function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.
 /* ---------- detail sheet ---------- */
 function detailItem(){const d=S.detail;if(!d)return null;if(d.src==='scan')return S.items.find(x=>x.id===d.id)||null;const s=S.saved.find(x=>x.id===d.id);return s?s.live||(s.live=norm(s.it,s.it.box,s.it.lang)):null}
 function openDetail(src,id){S.detail={src,id};S.tier='best';if(src==='scan'){S.sel=S.items.findIndex(x=>x.id===id);renderScan()}$('#scrim').hidden=false;$('#sheet').hidden=false;renderDetail();$('#sheet').scrollTop=0;setTimeout(()=>{const c=$('#sheet .shead button');c&&c.focus({preventScroll:true})},50)}
-function closeSheet(){S.detail=null;$('#scrim').hidden=true;$('#sheet').hidden=true;if(S.sel>-1){S.sel=-1;renderScan()}}
+function closeSheet(){S.detail=null;S.panel=null;$('#scrim').hidden=true;$('#sheet').hidden=true;if(S.sel>-1){S.sel=-1;renderScan()}}
 function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet();return}
  const fromScan=S.detail.src==='scan',sv=fromScan?!!savedFor(it):true,num=fromScan?S.items.indexOf(it)+1:0,saved=!fromScan&&S.saved.find(x=>x.id===S.detail.id);
  const hero=fromScan?`<div class="heroimg" style="${bgCrop(it.box,{w:Math.min(el.clientWidth||400,440)-36,h:220},S.photo.url)}"></div>`:`<div class="heroimg">${saved&&saved.crop&&saved.crop.startsWith('data:image/')?`<img src="${esc(saved.crop)}" alt="">`:''}</div>`;
@@ -520,7 +627,7 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
  <div class="sec"><p class="lab">Search text</p><div class="qrow"><input type="text" id="qIn" value="${esc(query(it,'best'))}" aria-label="Search text"><button class="iconbtn" data-act="copyQ" aria-label="Copy search text">${ico('copy',20)}</button></div>${it.custom?'<button class="chip" data-act="resetQ" style="margin-top:8px">Reset to suggested</button>':''}</div>
  <div class="sec"><div class="seg" role="group" aria-label="Where to shop">${[['best','Best match'],['less','For less'],['used','Pre-loved']].map(([k,l])=>`<button data-act="tier" data-t="${k}" aria-pressed="${S.tier===k}">${l}</button>`).join('')}</div>
  <div class="row" style="margin-top:10px;justify-content:space-between"><span class="small mute">Price: <b style="color:var(--ink)">${esc(rangeText())}</b> · ${links.length} shop${links.length===1?'':'s'}</span><button class="chip" data-act="toSettings">Price & shops</button></div>
- <div class="shops">${links.length?links.map(l=>`<a class="shop" href="${esc(l.u)}" target="_blank" rel="noopener"><span class="lg">${esc(l.n[0])}</span><span>${esc(l.n)}<small>${esc(l.host)}${l.pf?' · price filter on':''}${l.site?' · via Google':''}</small></span>${ico('arrow',18)}</a>`).join(''):`<div class="empty" style="padding:20px">No ${S.tier==='used'?'pre-loved':S.tier==='less'?'budget':''} shops are switched on. <button class="chip" data-act="toSettings" style="margin-top:8px">Manage shops</button></div>`}</div>
+ <div class="shops">${links.length?links.map(l=>`<a class="shop" data-shop="${esc(l.id)}" href="${esc(l.u)}" target="_blank" rel="noopener"><span class="lg">${esc(l.n[0])}</span><span>${esc(l.n)}<small>${esc(l.host)}${l.pf?' · price filter on':''}${l.site?' · via Google':''}</small></span>${ico('arrow',18)}</a>`).join(''):`<div class="empty" style="padding:20px">No ${S.tier==='used'?'pre-loved':S.tier==='less'?'budget':''} shops are switched on. <button class="chip" data-act="toSettings" style="margin-top:8px">Manage shops</button></div>`}</div>
  <p class="small mute" style="margin-top:10px">Searching for “${esc(query(it,S.tier))}” in ${esc(r.label)}. Price filters apply where a shop supports them.</p></div>
  ${fromScan?`<div class="sec row" style="justify-content:space-between"><button class="btn sm ghost danger" data-act="remove">${ico('trash',18)}Not right? Remove</button></div>`:''}`;
 }
@@ -528,15 +635,15 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
 /* ---------- actions ---------- */
 async function toggleSave(it){const ex=savedFor(it);if(ex){await unsave(ex.id);return}
  let crop='';try{crop=cropCanvas(it.box,240).toDataURL('image/jpeg',0.8)}catch(e){}
- const {on,custom,...base}=it,o={id:(S.scanId||'demo')+'-'+it.id,src:it.id,t:Date.now(),region:S.region,crop,it:base};
- S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast('Saved');await Store.put('saved',o)}
-async function unsave(id){S.saved=S.saved.filter(s=>s.id!==id);renderPrefsBtn();renderScan();renderSaved();toast('Removed from saved');await Store.del('saved',id)}
+ const {on,custom,...base}=it,o={id:(S.scanId||'demo')+'-'+it.id,src:it.id,scan:S.scanId||null,t:Date.now(),region:S.region,crop,it:base};
+ S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast('Saved');await Store.put('saved',o);track('save',{scanId:S.scanId,itemId:it.id,savedId:o.id})}
+async function unsave(id){track('unsave',{savedId:id});S.saved=S.saved.filter(s=>s.id!==id);renderPrefsBtn();renderScan();renderSaved();toast('Removed from saved');await Store.del('saved',id)}
 function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(msg),()=>toast('Couldn\'t copy'))}catch(e){toast('Couldn\'t copy')}}
 async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.region,dept:S.dept,price:S.price,shops:S.shops})}
 function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.toLowerCase();
  const seg=(act,cur,opts)=>`<div class="seg" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${cur===v}">${esc(l)}</button>`).join('')}</div>`;
  const pct=v=>v/r.cap*100;
- $('#setBody').innerHTML=`
+ $('#setBody').innerHTML=`${acctCard()}
  <div class="setcard"><h2>Country</h2><p class="small mute">Sets the shops, currency and the language of search terms.</p>${seg('setRegion',S.region,Object.entries(R).map(([k,v])=>[k,v.label+' '+v.cur]))}</div>
  <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}</div>
  <div class="setcard"><div class="row" style="justify-content:space-between"><h2>Price range</h2><b id="rangeOut" class="rangeout">${esc(rangeText())}</b></div>
@@ -548,7 +655,7 @@ function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.
   <div class="row" style="gap:8px;margin:12px 0"><input type="text" id="shopQ" placeholder="Find a shop" value="${esc(S.shopFilter)}" style="flex:1 1 180px"><button class="chip" data-act="shopsAll">All on</button><button class="chip" data-act="shopsDef">Defaults</button><button class="chip" data-act="shopsNone">All off</button></div>
   ${GROUPS.map(([gk,gl])=>{const list=r.shops.filter(s=>s.grp===gk&&(!f||s.n.toLowerCase().includes(f)||s.host.includes(f)));if(!list.length)return'';return `<p class="lab" style="margin-top:16px">${esc(gl)}</p><div class="shoplist">${list.map(s=>`<label class="shoprow"><span class="lg">${esc(s.n[0])}</span><span class="nm">${esc(s.n)}<small>${esc(s.host)}${s.u.startsWith('site:')?' · via Google':''}${s.price?' · price filter':''}${s.tiers.includes('less')&&s.grp!=='used'?' · in “For less”':''}</small></span><input type="checkbox" role="switch" class="sw" data-shop="${esc(s.id)}"${on.has(s.id)?' checked':''}></label>`).join('')}</div>`}).join('')||'<p class="mute">No shops match.</p>'}
  </div>
- <p class="small mute">${Store.db?'Your settings, saved pieces and scans are private to you and follow you across devices.':'Settings, saved pieces and scans are kept in this browser only.'}</p>`}
+ <p class="small mute">${Store.db||Store.api?'Your settings, saved pieces and scans are private to you and follow you across devices.':'Settings, saved pieces and scans are kept in this browser only.'}</p>`}
 function setShops(ids){S.shops[S.region]=[...ids];savePrefs();renderSettings();if(S.detail)renderDetail()}
 
 document.addEventListener('click',async e=>{
@@ -566,8 +673,8 @@ document.addEventListener('click',async e=>{
   case'unsave':unsave(t.dataset.id);break;
   case'openSaved':openDetail('saved',t.dataset.id);break;
   case'openScan':openScan(t.dataset.id);break;
-  case'delScan':S.scans=S.scans.filter(s=>s.id!==t.dataset.id);renderHistory();toast('Scan deleted');Store.del('scans',t.dataset.id);break;
-  case'clearHist':{const ids=S.scans.map(s=>s.id);S.scans=[];renderHistory();toast('History cleared');for(const id of ids)await Store.del('scans',id);break}
+  case'delScan':track('scan_delete',{scanId:t.dataset.id});S.scans=S.scans.filter(s=>s.id!==t.dataset.id);renderHistory();toast('Scan deleted');Store.del('scans',t.dataset.id);break;
+  case'clearHist':{const ids=S.scans.map(s=>s.id);S.scans=[];renderHistory();toast('History cleared');if(Store.api){try{await api('/scans',{method:'DELETE'})}catch(e){toast('Couldn\'t clear your history')}}else for(const id of ids)await Store.del('scans',id);break}
   case'toScan':go('scan');break;
   case'close':closeSheet();break;
   case'tags':S.tags=!S.tags;renderScan();break;
@@ -576,7 +683,7 @@ document.addEventListener('click',async e=>{
   case'drawGo':identifyDraft();break;
   case'new':S.preparing=false;S.photo=null;S.items=[];S.scanId=null;S.err='';closeSheet();renderScan();break;
   case'filter':S.filter=t.dataset.c;S.sel=-1;renderScan();break;
-  case'copyList':copy(S.items.map((it,n)=>`${n+1}. ${it.name}: ${shopLinks(it,'best')[0]?.u||''}`).join('\n'),'Shopping list copied');break;
+  case'copyList':track('copy_list',{scanId:S.scanId});copy(S.items.map((it,n)=>`${n+1}. ${it.name}: ${shopLinks(it,'best')[0]?.u||''}`).join('\n'),'Shopping list copied');break;
   case'tog':{const it=detailItem();if(!it)break;const k=t.dataset.k;if(k==='kw')it.on.kw[+t.dataset.n]=!it.on.kw[+t.dataset.n];else it.on[k]=!it.on[k];it.custom=null;renderDetail();break}
   case'tier':S.tier=t.dataset.t;renderDetail();break;
   case'toSettings':closeSheet();go('settings');break;
@@ -586,8 +693,16 @@ document.addEventListener('click',async e=>{
   case'shopsAll':setShops(reg().shops.map(s=>s.id));break;
   case'shopsNone':setShops([]);break;
   case'shopsDef':setShops(reg().shops.filter(s=>s.def).map(s=>s.id));break;
-  case'copyQ':copy($('#qIn').value,'Search text copied');break;
+  case'copyQ':track('copy_query',{query:$('#qIn').value.slice(0,300)});copy($('#qIn').value,'Search text copied');break;
   case'resetQ':{const it=detailItem();if(it){it.custom=null;renderDetail()}break}
+  case'signin':signIn();break;
+  case'plans':openPlans();break;
+  case'checkout':checkout(t.dataset.plan);break;
+  case'portal':portal();break;
+  case'profile':if(Acct.clerk)Acct.clerk.openUserProfile();break;
+  case'signout':if(Acct.clerk){await Acct.clerk.signOut();toast('Signed out')}break;
+  case'retry':if(S.retry){const b=S.retry;startScan(b)}break;
+  case'delAcct':if(confirm('Delete your SnapSteal scans, saved pieces and plan? Any subscription is cancelled. Your sign-in stays; remove it in Edit profile.')){try{await api('/me',{method:'DELETE'});ls.set('imported:'+(Acct.user&&Acct.user.id),true);toast('Your SnapSteal data is deleted');if(Acct.clerk)await Acct.clerk.signOut()}catch(e){toast(e.message||'Couldn\'t delete your data')}}break;
   case'remove':{const it=detailItem();if(!it)break;S.items=S.items.filter(x=>x!==it);closeSheet();renderScan();toast('Item removed');saveScan();break}
  }
 });
@@ -598,6 +713,9 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}});
 $('#scrim').addEventListener('click',closeSheet);
 $('#prefsBtn').addEventListener('click',()=>{closeSheet();go('settings')});
+$('#acctBtn').addEventListener('click',()=>{if(!Acct.user&&Acct.clerk)signIn();else{closeSheet();go('settings')}});
+document.addEventListener('click',e=>{const a=e.target.closest('a.shop');if(!a||!Acct.cfg)return;const it=detailItem(),d=S.detail||{};
+ track('shop_click',{shop:a.dataset.shop,tier:S.tier,query:it?query(it,S.tier).slice(0,300):null,...(d.src==='saved'?{savedId:d.id}:{scanId:S.scanId,itemId:it&&it.id})})});
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='qIn'){const it=detailItem();if(it){it.custom=t.value.trim()||null;renderDetail()}}
@@ -624,21 +742,13 @@ $('#heroTags').innerHTML=DEMO.map((d,i)=>{const b=d.box,c=d.pt||[b[0]+b[2]/2,b[1
 go('scan');renderPrefsBtn();
 (async()=>{
  if(!window.claude||!claude.use){
-  /* hosted outside claude.ai: use this site's own /api/scan endpoint */
-  if(/^https?:$/.test(location.protocol)){
-   const toB64=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(b)});
-   const remote=async(prompt,o={})=>{const image=o.images&&o.images[0]?await toB64(o.images[0]):null;
-    const r=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,image})});
-    if(!r.ok)throw{code:r.status===429?'rate_limited':'error',message:'HTTP '+r.status};return{text:(await r.json()).text||''}};
-   AI=remote;AIimg=true;
-  }
-  renderSaved();return}
+  /* hosted outside claude.ai: this site's own /api (scans, accounts, plans) */
+  await loadAll();
+  if(/^https?:$/.test(location.protocol)){AI={hosted:true};AIimg=true;await Acct.boot()}
+  return}
  try{AI=await claude.use('sample');if(AI&&AI.limits){const l=await AI.limits();AIimg=!!(l&&l.images)}}catch(e){AI=null}
  await Store.init();
- const p=await Store.prefs();if(p&&R[p.region])S.region=p.region;if(p&&['','women','men'].includes(p.dept))S.dept=p.dept||'';if(p&&p.price&&typeof p.price==='object')S.price=p.price;if(p&&p.shops&&typeof p.shops==='object')for(const k of Object.keys(R))if(Array.isArray(p.shops[k]))S.shops[k]=p.shops[k].map(String);
- const [sv,sc]=await Promise.all([Store.list('saved'),Store.list('scans')]);
- S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.scans=(sc||[]).filter(s=>s&&s.img);
- renderPrefsBtn();renderSaved();renderHistory();
+ await loadAll();
 })();
 }
 </script>
