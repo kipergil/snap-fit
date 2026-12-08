@@ -154,7 +154,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font-size:14px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 .toast.show{opacity:1}
 @media(min-width:900px){.toast{bottom:28px}}
-@media(prefers-reduced-motion:reduce){.scanfx i{animation:none;display:none}.scanfx{animation:pulse 1.2s ease-in-out infinite alternate}.prep{animation:none}.skel{animation:pulse 1.2s ease-in-out infinite alternate}.sheet{animation:none}.tag{transition:none}}
+@media(prefers-reduced-motion:reduce){.scanfx i{animation:none;display:none}.scanfx{animation:pskel 1.2s ease-in-out infinite alternate}.prep{animation:none}.skel{animation:pulse 1.2s ease-in-out infinite alternate}.sheet{animation:none}.tag{transition:none}}
 [hidden]{display:none!important}
 .setwrap{display:grid;gap:14px;max-width:720px}
 .setcard{background:var(--panel);border-radius:20px;padding:18px}
@@ -194,6 +194,15 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .plan .pr{font:22px/1.1 "DM Serif Display",Georgia,serif}
 .plan ul{margin:2px 0 6px;padding-left:18px;color:var(--mute);font-size:14px}
 .plan .pr small{font:600 13px/1 inherit;font-family:inherit;color:var(--mute)}
+.prods{margin-top:12px}.prods .lab{margin:0 0 8px}
+.prow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.prod{flex:none;width:140px;display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink);scroll-snap-align:start}
+.prod .pimg{display:block;width:140px;height:175px;border-radius:12px;background:var(--panel);overflow:hidden;margin-bottom:4px}
+.prod .pimg img{width:100%;height:100%;object-fit:cover;display:block}
+.prod .pt{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.prod .pm{font-size:12px;color:var(--mute)}.prod .pp{font-size:14px}.prod .pp s{color:var(--mute);font-size:12px}
+.prod.sk{height:230px;border-radius:12px;background:var(--panel);animation:pskel 1.2s ease-in-out infinite alternate}
+@keyframes pskel{to{opacity:.5}}@media (prefers-reduced-motion:reduce){.prod.sk{animation:none}}
 .listbar{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin-top:4px;scrollbar-width:none}.listbar .chip{flex:none}
 .listhead{gap:8px;margin-top:10px}.listpick{margin-top:12px}.listpick .lab{margin:0 0 6px}.listpick .row{gap:6px}
 .deeprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.badge.deep{margin:0;background:var(--soft);color:var(--acc);font-weight:600}
@@ -734,6 +743,18 @@ function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.
  L.innerHTML='<div class="grid">'+S.scans.map(s=>`<div class="scancard" data-act="openScan" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="ph">${s.img&&s.img.startsWith('data:image/')?`<img src="${esc(s.img)}" alt="">`:''}</div><div class="t"><div><h3>${(s.items||[]).length} pieces</h3><p class="meta">${esc(new Date(s.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</p></div><button class="iconbtn" data-act="delScan" data-id="${esc(s.id)}" aria-label="Delete scan">${ico('trash',20)}</button></div></div>`).join('')+'</div>'+older}
 
 /* ---------- detail sheet ---------- */
+/* ---------- real products from affiliate feeds (hosted, when the server has a catalogue) ---------- */
+const PM=new Map(),catalogueOn=()=>!!(AI&&AI.hosted&&Acct.cfg&&Acct.cfg.catalogue);
+function matchBody(it){const o=it.on||{},[a,b]=priceOn();return{region:S.region,dept:S.dept,min:a||undefined,max:b||undefined,
+ item:{name:it.name.slice(0,120),category:it.category,noun:it.noun||null,colour:o.colour&&it.colour||null,material:o.material&&it.material||null,fit:o.fit&&it.fit||null,keywords:it.keywords.filter((_,i)=>o.kw&&o.kw[i]),brand:o.brand&&it.brand||null}}}
+function productsFor(it){if(!catalogueOn())return null;const body=matchBody(it),k=it.id+'|'+JSON.stringify(body);let e=PM.get(k);
+ if(!e){e={state:'loading'};PM.set(k,e);api('/match',{method:'POST',body}).then(d=>{e.state='ok';e.data=d;const n=(d.best||[]).length+(d.less||[]).length;if(n)track('product_view',{tier:S.tier,itemId:it.id,scanId:S.scanId})})
+  .catch(()=>{e.state='err'}).finally(()=>{const cur=detailItem();if(cur&&cur.id===it.id)renderDetail()})}return e}
+const pmoney=n=>reg().cur+Number(n).toLocaleString('en-GB',{minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2});
+function productsHTML(it){if(S.tier==='used')return'';const e=productsFor(it);if(!e)return'';
+ if(e.state==='loading')return`<div class="prods" aria-busy="true"><p class="lab">In stock now</p><div class="prow">${'<div class="prod sk"></div>'.repeat(3)}</div></div>`;
+ const list=e.state==='ok'&&e.data?(e.data[S.tier]||[]):[];if(!list.length)return'';
+ return`<div class="prods"><p class="lab">In stock now${S.tier==='less'?', for less':''}</p><div class="prow">${list.map(p=>`<a class="prod" data-prod="${+p.id}" href="/api/go/${+p.id}?${new URLSearchParams({s:S.scanId||'',i:it.id,t:S.tier})}" target="_blank" rel="noopener sponsored"><span class="pimg"><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span><span class="pt">${esc(p.title)}</span><span class="pm">${esc(p.merchant)}</span><span class="pp"><b>${esc(pmoney(p.price))}</b>${p.wasPrice?` <s>${esc(pmoney(p.wasPrice))}</s>`:''}</span></a>`).join('')}</div><p class="small mute" style="margin-top:6px">Prices from retailer feeds, checked daily. We may earn a commission if you buy.</p></div>`}
 function detailItem(){const d=S.detail;if(!d)return null;if(d.src==='scan')return S.items.find(x=>x.id===d.id)||null;const s=S.saved.find(x=>x.id===d.id);return s?s.live||(s.live=norm(s.it,s.it.box,s.it.lang)):null}
 function openDetail(src,id){S.detail={src,id};S.tier=tierOrder()[0];if(src==='scan'){S.sel=S.items.findIndex(x=>x.id===id);renderScan()}$('#scrim').hidden=false;$('#sheet').hidden=false;renderDetail();$('#sheet').scrollTop=0;setTimeout(()=>{const c=$('#sheet .shead button');c&&c.focus({preventScroll:true})},50)}
 function closeSheet(){S.detail=null;S.panel=null;$('#scrim').hidden=true;$('#sheet').hidden=true;if(S.sel>-1){S.sel=-1;renderScan()}}
@@ -752,6 +773,7 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
  ${chips?`<div class="sec"><p class="lab">Refine the search. Tap to include or drop details.</p><div class="row" style="gap:8px">${chips}</div></div>`:''}
  <div class="sec"><p class="lab">Search text</p><div class="qrow"><input type="text" id="qIn" value="${esc(query(it,'best'))}" aria-label="Search text"><button class="iconbtn" data-act="copyQ" aria-label="Copy search text">${ico('copy',20)}</button></div>${it.custom?'<button class="chip" data-act="resetQ" style="margin-top:8px">Reset to suggested</button>':''}</div>
  <div class="sec"><div class="seg" role="group" aria-label="Where to shop">${tierOrder().map(k=>[k,{best:'Best match',less:'For less',used:'Pre-loved'}[k]]).map(([k,l])=>`<button data-act="tier" data-t="${k}" aria-pressed="${S.tier===k}">${l}</button>`).join('')}</div>
+ ${productsHTML(it)}
  <div class="row" style="margin-top:10px;justify-content:space-between"><span class="small mute">Price: <b style="color:var(--ink)">${esc(rangeText())}</b> · ${links.length} shop${links.length===1?'':'s'}</span><button class="chip" data-act="toSettings">Price & shops</button></div>
  <div class="shops">${links.length?links.map(l=>`<a class="shop" data-shop="${esc(l.id)}" href="${esc(l.u)}" target="_blank" rel="noopener"><span class="lg">${esc(l.n[0])}</span><span>${esc(l.n)}<small>${esc(l.host)}${l.pf?' · price filter on':''}${l.site?' · via Google':''}</small></span>${ico('arrow',18)}</a>`).join(''):`<div class="empty" style="padding:20px">No ${S.tier==='used'?'pre-loved':S.tier==='less'?'budget':''} shops are switched on. <button class="chip" data-act="toSettings" style="margin-top:8px">Manage shops</button></div>`}</div>
  <p class="small mute" style="margin-top:10px">Searching for “${esc(query(it,S.tier))}” in ${esc(r.label)}. Price filters apply where a shop supports them.</p></div>
@@ -853,6 +875,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 $('#scrim').addEventListener('click',closeSheet);
 $('#prefsBtn').addEventListener('click',()=>{closeSheet();go('settings')});
 $('#acctBtn').addEventListener('click',()=>{if(!Acct.user&&Acct.clerk)signIn();else{closeSheet();go('settings')}});
+document.addEventListener('click',e=>{const a=e.target.closest('a.prod');if(!a||!Acct.cfg)return;const it=detailItem(),d=S.detail||{};
+ track('product_click',{shop:'p:'+a.dataset.prod,tier:S.tier,...(d.src==='saved'?{savedId:d.id}:{scanId:S.scanId,itemId:it&&it.id})})});
 document.addEventListener('click',e=>{const a=e.target.closest('a.shop');if(!a||!Acct.cfg)return;const it=detailItem(),d=S.detail||{};
  countShopClick(a.dataset.shop);track('shop_click',{shop:a.dataset.shop,tier:S.tier,query:it?query(it,S.tier).slice(0,300):null,...(d.src==='saved'?{savedId:d.id}:{scanId:S.scanId,itemId:it&&it.id})})});
 document.addEventListener('change',e=>{

@@ -2,16 +2,19 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { BILLING_INTERVALS, CHECKOUT_PLANS, COUNTRIES, INTENTS, type Country } from "../shared/enums.js";
 import { effectivePlan, extendPass, isPaidPlan, planCatalog } from "../shared/plans.js";
+import { withClickref } from "../shared/catalogue.js";
 import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
 import { getCurrentUser, requireCurrentUser } from "./clerkAuth.js";
 import { config } from "./config.js";
 import { analyseImage } from "./lib/anthropic.js";
+import { catalogueConfigured } from "./lib/catalogue.js";
 import { directusConfigured } from "./lib/directus.js";
 import { guestKeys } from "./lib/guest.js";
 import { HttpError, route } from "./lib/http.js";
 import { isMockSubscription, mockSubscriptionFields } from "./lib/mock-billing.js";
 import { billingMode, billingOffers, getStripe, passPriceFor, priceFor } from "./lib/stripe.js";
 import { eventsBody, recordEvents } from "./services/events.js";
+import { goQuery, matchBody, matchProducts, recordClick } from "./services/catalogue.js";
 import { deleteList, listInput, listLists, putList } from "./services/lists.js";
 import { monthStats } from "./services/stats.js";
 import {
@@ -56,6 +59,7 @@ router.get(
       offers: billingOffers(),
       trialDays: c.PLUS_TRIAL_DAYS,
       plans: planCatalog(c.limits, c.PASS_DAYS),
+      catalogue: catalogueConfigured(),
       itemCallsPerScan: c.ITEM_CALLS_PER_SCAN,
       perks: {
         itemCallsFree: c.ITEM_CALLS_FREE,
@@ -287,6 +291,36 @@ router.delete(
     const user = await requireCurrentUser(req);
     await deleteList(user.id, req.params.clientId);
     res.json({ deleted: true });
+  }),
+);
+
+/* ---------- affiliate products (roadmap #1, P0) ---------- */
+
+// Real in-stock products for one scanned piece. Cheap (one indexed query), so no scan quota.
+router.post(
+  "/match",
+  route(async (req, res) => {
+    if (!catalogueConfigured()) {
+      res.json({ off: true, best: [], less: [] });
+      return;
+    }
+    res.set("Cache-Control", "private, max-age=600");
+    res.json(await matchProducts(matchBody.parse(req.body)));
+  }),
+);
+
+// Product link: logs the click, then sends the shopper on to the retailer through the affiliate network.
+router.get(
+  "/go/:productId",
+  route(async (req, res) => {
+    const id = Number(req.params.productId);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(404, "Product not found");
+    const caller = await callerFor(req).catch(() => null);
+    const hit = await recordClick(id, goQuery.parse(req.query), caller?.user?.id ?? null);
+    if (!hit) throw new HttpError(404, "Product not found");
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer-when-downgrade");
+    res.redirect(302, withClickref(hit.link, hit.clickId));
   }),
 );
 
