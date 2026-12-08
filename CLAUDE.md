@@ -3,7 +3,7 @@
 SnapSteal (formerly SnapFit): snap or upload a photo of an outfit, the app tags each garment and gives shop searches for the best match, cheaper lookalikes and pre-loved options. Owner: Kips (kipergil). Countries: UK and Türkiye.
 
 ## Live
-- Production: https://www.snapsteal.xyz (apex and snapsteal.vercel.app redirect to www via Vercel domain / vercel.json; also snap-fit-delta.vercel.app; Vercel project `snap-fit`, team `kipergils-projects`, auto-deploys on push to `main`)
+- Production: https://www.snapsteal.xyz (apex and snapsteal.vercel.app redirect to www via Vercel domain / vercel.json; Vercel project `snap-fit`, team `kipergils-projects`, auto-deploys on push to `main`)
 - Also published as a claude.ai artifact (same `index.html`; uses the claude.ai runtime for AI + storage there)
 
 ## Architecture
