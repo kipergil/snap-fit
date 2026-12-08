@@ -1,6 +1,6 @@
 import { createItems } from "@directus/sdk";
 import { z } from "zod";
-import { COUNTRIES, EVENT_TYPES, INTENTS } from "../../shared/enums.js";
+import { COUNTRIES, EVENT_TYPES, INTENTS, PAYWALL_VARIANTS } from "../../shared/enums.js";
 import { getServiceDirectusClient } from "../lib/directus.js";
 import type { Caller } from "./usage.js";
 import { resolveEventLinks } from "./history.js";
@@ -21,6 +21,7 @@ export const eventInput = z.object({
   itemId: z.string().max(64).nullish(),
   savedId: z.string().max(160).nullish(),
   intent: z.enum(INTENTS).nullish(),
+  variant: z.enum(PAYWALL_VARIANTS).nullish(),
   utmSource: z
     .string()
     .max(64)
@@ -47,6 +48,7 @@ export async function recordEvents(caller: Caller, events: EventInput[]): Promis
       // The account's saved intent wins; guests send theirs from the browser.
       intent: caller.user?.intent ?? e.intent ?? null,
       utm_source: caller.user?.utm_source ?? e.utmSource ?? null,
+      variant: e.variant ?? null,
       ...links,
     });
   }

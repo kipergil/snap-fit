@@ -111,6 +111,8 @@ export function publicUser(user: User) {
     /** The plan whose limits apply now: "pass" while a Pass runs. */
     activePlan: effectivePlan(user),
     passUntil: passActive(user.pass_until) ? user.pass_until : null,
+    /** Their first Plus subscription can start with a free trial. */
+    trialAvailable: !user.trial_used_at && !user.stripe_subscription_id && config().PLUS_TRIAL_DAYS > 0,
     subscriptionStatus: user.stripe_subscription_status,
     currentPeriodEnd: user.current_period_end,
     hasBilling: Boolean(user.stripe_customer_id),
