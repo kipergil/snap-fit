@@ -29,7 +29,7 @@ SnapSteal (formerly SnapFit): snap or upload a photo of an outfit, the app tags 
 
 ## Known gaps / risks
 - Premium (10/hour) has a worst case far above £5.99 of model cost; Basic's worst case is close to revenue. Watch `snapsteal_ai_calls` tokens and tune limits by env.
-- Clerk production instance must use the snapsteal.xyz domain (frontend API clerk.snapsteal.xyz); `*.vercel.app` hosts work with development keys only.
+- Clerk production instance must use the snapsteal.xyz domain (frontend API clerk.www.snapsteal.xyz); `*.vercel.app` hosts work with development keys only.
 - Many shop links are Google `site:` searches; links are searches, not matched products; no prices shown.
 - Env vars for previews must be set separately from Production.
 
