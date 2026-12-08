@@ -80,6 +80,7 @@ const envSchema = z.object({
   ITEM_CALLS_FREE: int(DEFAULT_ITEM_CALLS_FREE),
   FREE_HISTORY_DAYS: int(DEFAULT_FREE_HISTORY_DAYS),
   FREE_SAVED_LIMIT: int(DEFAULT_FREE_SAVED_LIMIT),
+  FREE_LIST_LIMIT: int(1),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

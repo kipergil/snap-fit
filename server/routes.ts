@@ -12,6 +12,7 @@ import { HttpError, route } from "./lib/http.js";
 import { isMockSubscription, mockSubscriptionFields } from "./lib/mock-billing.js";
 import { billingMode, billingOffers, getStripe, passPriceFor, priceFor } from "./lib/stripe.js";
 import { eventsBody, recordEvents } from "./services/events.js";
+import { deleteList, listInput, listLists, putList } from "./services/lists.js";
 import { monthStats } from "./services/stats.js";
 import {
   deleteAllScans,
@@ -61,15 +62,16 @@ router.get(
         itemCallsPaid: c.ITEM_CALLS_PER_SCAN,
         historyDays: c.FREE_HISTORY_DAYS,
         savedLimit: c.FREE_SAVED_LIMIT,
+        listLimit: c.FREE_LIST_LIMIT,
       },
     });
   }),
 );
 
 /** Free's history window and saved-piece cap; null on paid plans (or before limits are switched on). */
-function freeLimits(user: User): { historyDays: number; savedLimit: number } | null {
+function freeLimits(user: User): { historyDays: number; savedLimit: number; listLimit: number } | null {
   if (!accountsOn() || isPaidPlan(effectivePlan(user))) return null;
-  return { historyDays: config().FREE_HISTORY_DAYS, savedLimit: config().FREE_SAVED_LIMIT };
+  return { historyDays: config().FREE_HISTORY_DAYS, savedLimit: config().FREE_SAVED_LIMIT, listLimit: config().FREE_LIST_LIMIT };
 }
 
 /* ---------- account / profile ---------- */
@@ -257,6 +259,33 @@ router.delete(
   route(async (req, res) => {
     const user = await requireCurrentUser(req);
     await deleteSaved(user.id, req.params.clientId);
+    res.json({ deleted: true });
+  }),
+);
+
+/* ---------- occasion lists ---------- */
+
+router.get(
+  "/lists",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json({ lists: await listLists(user.id) });
+  }),
+);
+
+router.put(
+  "/lists/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json(await putList(user.id, req.params.clientId, listInput.parse(req.body), freeLimits(user)?.listLimit));
+  }),
+);
+
+router.delete(
+  "/lists/:clientId",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    await deleteList(user.id, req.params.clientId);
     res.json({ deleted: true });
   }),
 );

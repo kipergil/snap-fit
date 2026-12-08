@@ -63,6 +63,7 @@ export const savedInput = z.object({
   region: z.enum(COUNTRIES).nullish(),
   crop: dataUrl.nullish().or(z.literal("")),
   it: itemInput.passthrough(),
+  list: z.string().max(64).nullish(),
 });
 export type SavedInput = z.infer<typeof savedInput>;
 
@@ -113,6 +114,7 @@ function toClientSaved(row: SnapStealSavedItemRow) {
     region: row.region,
     crop: row.crop ?? "",
     it,
+    list: row.list ?? null,
   };
 }
 
@@ -317,7 +319,13 @@ async function resolveLinks(
 export async function putSaved(userId: string, clientId: string, input: SavedInput, limit?: number) {
   const client = getServiceDirectusClient();
   const links = await resolveLinks(userId, input.scanId, input.itemId ?? input.it.id);
-  const data = { region: input.region ?? null, crop: input.crop || null, item: input.it, ...links };
+  const data = {
+    region: input.region ?? null,
+    crop: input.crop || null,
+    item: input.it,
+    ...(input.list !== undefined && { list: input.list ?? null }),
+    ...links,
+  };
   const existing = await findSaved(userId, clientId);
   if (existing) await client.request(updateItem(SAVED, existing.id, data));
   else {

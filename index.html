@@ -194,6 +194,8 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .plan .pr{font:22px/1.1 "DM Serif Display",Georgia,serif}
 .plan ul{margin:2px 0 6px;padding-left:18px;color:var(--mute);font-size:14px}
 .plan .pr small{font:600 13px/1 inherit;font-family:inherit;color:var(--mute)}
+.listbar{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin-top:4px;scrollbar-width:none}.listbar .chip{flex:none}
+.listhead{gap:8px;margin-top:10px}.listpick{margin-top:12px}.listpick .lab{margin:0 0 6px}.listpick .row{gap:6px}
 .deeprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.badge.deep{margin:0;background:var(--soft);color:var(--acc);font-weight:600}
 .olderrow{display:grid;gap:2px;width:100%;text-align:left;margin-top:14px;padding:14px 16px;border-radius:16px;border:1.5px dashed var(--line);background:none;color:var(--ink);cursor:pointer}.olderrow span{font-size:13px;color:var(--mute)}
 .valuestrip{display:flex;align-items:center;gap:6px;margin:12px 2px 0}
@@ -430,7 +432,7 @@ const Store={db:null,id:null,
  async put(c,o){if(this.db){try{await this.base().collection(c).doc(o.id).set(o);return true}catch(e){if(e&&e.code==='quota_exceeded'){toast('Storage is full. Delete some saved items.');return false}this.fail()}}
   if(this.api){try{await api(`/${c}/${enc(o.id)}`,{method:'PUT',body:c==='scans'?
    {region:o.region,dept:o.dept||'',lang:o.lang,w:o.w,h:o.h,img:o.img,thumb:o.thumb||null,faces:o.faces||[],quality:o.quality||null,items:o.items||[]}:
-   {scanId:o.scan||null,itemId:o.src,region:o.region,crop:o.crop||'',it:o.it}});return true}catch(e){if(e&&e.status===402&&e.perk){toast(e.message);setTimeout(()=>openPlans(),900);return false}toast('Couldn\'t save that to your account');return false}}
+   c==='lists'?{name:o.name,emoji:o.emoji||null}:{scanId:o.scan||null,itemId:o.src,region:o.region,crop:o.crop||'',it:o.it,list:o.list||null}});return true}catch(e){if(e&&e.status===402&&e.perk){toast(e.message);setTimeout(()=>openPlans(),900);return false}toast('Couldn\'t save that to your account');return false}}
   const a=ls.get(c,[]).filter(x=>x.id!==o.id);a.unshift(o);while(a.length&&!ls.set(c,a.slice(0,c==='scans'?6:120)))a.pop();return true},
  async del(c,id){if(this.db){try{await this.base().collection(c).doc(id).delete();return}catch(e){this.fail()}}
   if(this.api){try{await api(`/${c}/${enc(id)}`,{method:'DELETE'})}catch(e){toast('Couldn\'t delete that')}return}
@@ -466,6 +468,7 @@ async function loadClerk(pk){let host='';try{host=atob(pk.split('_')[2]).replace
  if(/sso-callback/.test(location.hash)){try{await window.Clerk.handleRedirectCallback({signInFallbackRedirectUrl:home,signUpFallbackRedirectUrl:home},async()=>{})}catch(e){console.warn('Sign-in callback failed',e);toast('Sign-in didn\'t finish. Please try again.')}
   history.replaceState(null,'',location.pathname+location.search)}}
 async function importLocal(){const k='imported:'+Acct.user.id;if(ls.get(k,false))return;const sc=ls.get('scans',[]),sv=ls.get('saved',[]);
+ for(const o of ls.get('lists',[]))if(o&&o.id&&o.name)await Store.put('lists',o);
  for(const o of sc.slice().reverse())if(o&&o.id&&o.img)await Store.put('scans',o);
  for(const o of sv.slice().reverse())if(o&&o.id&&o.it)await Store.put('saved',o);
  ls.set(k,true);if(sc.length||sv.length)toast('Your scans and saved pieces are now in your account')}
@@ -563,8 +566,8 @@ async function resumePending(){if(!(Acct.quota&&Acct.quota.remaining>0))return;l
  if(!f&&u){try{const b=await(await fetch(u)).blob();f=new File([b],'photo.jpg',{type:b.type||'image/jpeg'})}catch(e){}}
  dropPending();if(f){closeSheet();startScan(f)}}
 function applyPrefs(p){if(p&&R[p.region])S.region=p.region;if(p&&['','women','men'].includes(p.dept))S.dept=p.dept||'';if(p&&p.price&&typeof p.price==='object')S.price=p.price;if(p&&p.shops&&typeof p.shops==='object')for(const k of Object.keys(R))if(Array.isArray(p.shops[k]))S.shops[k]=p.shops[k].map(String)}
-async function loadAll(){applyPrefs(await Store.prefs());const[sv,sc]=await Promise.all([Store.list('saved'),Store.list('scans')]);
- S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.scans=(sc||[]).filter(s=>s&&s.img);renderPrefsBtn();renderSaved();renderHistory();if(S.view==='settings')renderSettings()}
+async function loadAll(){applyPrefs(await Store.prefs());const[sv,sc,li]=await Promise.all([Store.list('saved'),Store.list('scans'),Store.list('lists')]);
+ S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.lists=(li||[]).filter(l=>l&&l.id&&l.name).sort((a,b)=>(a.t||0)-(b.t||0));if(S.listFilter&&!S.lists.some(l=>l.id===S.listFilter))S.listFilter=null;S.scans=(sc||[]).filter(s=>s&&s.img);renderPrefsBtn();renderSaved();renderHistory();if(S.view==='settings')renderSettings()}
 
 /* ---------- helpers ---------- */
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2200)}
@@ -703,9 +706,29 @@ function renderScan(){
   <div><h3>${esc(it.name)}</h3><p class="meta">${esc(it.category)}${it.brand?' · '+esc(it.brand):''}</p><span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Exact match likely':'Lookalikes'}</span></div>
   <button class="iconbtn${sv?' on':''}" data-act="save" data-i="${i}" aria-label="${sv?'Remove from saved':'Save'}" aria-pressed="${sv}">${ico('heart',22,sv)}</button></div>`}).join('')+valueStrip();
 }
+/* ---------- occasion lists ("Sarah's wedding", "Ibiza"): saved pieces grouped for one occasion ---------- */
+S.lists=[];S.listFilter=null;S.curList=null;
+const listName=id=>{const l=S.lists.find(x=>x.id===id);return l?`${l.emoji||'🛍️'} ${l.name}`:''};
+const listCap=()=>isPaidUser()||!(Acct.cfg&&Acct.cfg.accounts&&Acct.cfg.billing)?Infinity:((Acct.cfg.perks&&Acct.cfg.perks.listLimit)||1);
+function pickEmoji(n){n=n.toLowerCase();return/wedding|bride|düğün/.test(n)?'💍':/holiday|beach|ibiza|trip|summer|tatil/.test(n)?'🌴':/party|birthday|parti/.test(n)?'🎉':/work|office|interview|iş/.test(n)?'💼':/winter|ski|kış/.test(n)?'❄️':'🛍️'}
+async function newList(){const cap=listCap();if(S.lists.length>=cap){toast(`Free has ${cap} list${cap===1?'':'s'}. Upgrade for as many as you like.`);setTimeout(()=>openPlans(),900);return null}
+ const name=(prompt('Name this list, e.g. "Sarah\'s wedding" or "Ibiza"')||'').trim().slice(0,60);if(!name)return null;
+ const o={id:uid(),name,emoji:pickEmoji(name),t:Date.now()};S.lists.push(o);
+ if(await Store.put('lists',o)===false){S.lists=S.lists.filter(x=>x.id!==o.id);renderSaved();return null}toast(`List "${name}" created`);return o}
+async function setPieceList(savedId,listId){const s=S.saved.find(x=>x.id===savedId);if(!s)return;s.list=listId||null;S.curList=listId||null;
+ renderSaved();if(S.detail)renderDetail();toast(listId?`Moved to ${listName(listId)}`:'Taken out of the list');await Store.put('saved',s)}
+async function deleteList(id){const l=S.lists.find(x=>x.id===id);if(!l||!confirm(`Delete the list "${l.name}"? Its pieces stay in Saved.`))return;
+ S.lists=S.lists.filter(x=>x.id!==id);if(S.listFilter===id)S.listFilter=null;if(S.curList===id)S.curList=null;
+ const moved=S.saved.filter(s=>s.list===id);moved.forEach(s=>s.list=null);renderSaved();await Store.del('lists',id);
+ if(!Store.api)for(const s of moved)await Store.put('saved',s)}
+function listPicker(rec){return`<div class="listpick"><p class="lab">List</p><div class="row">${[null,...S.lists].map(l=>`<button class="chip" data-act="pieceList" data-id="${esc(rec.id)}" data-l="${l?esc(l.id):''}" aria-pressed="${(rec.list||'')===(l?l.id:'')}">${l?esc(listName(l.id)):'None'}</button>`).join('')}<button class="chip" data-act="pieceNewList" data-id="${esc(rec.id)}">+ New list</button></div></div>`}
 function renderSaved(){renderPrefsBtn();const L=$('#savedList');
  if(!S.saved.length){L.innerHTML=`<div class="empty"><h2>Nothing saved yet</h2><p>Tap the heart on any piece to keep it here with its shopping links.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>`;return}
- L.innerHTML='<div class="items">'+S.saved.map(s=>`<div class="card" data-act="openSaved" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="thumb">${s.crop&&s.crop.startsWith('data:image/')?`<img src="${esc(s.crop)}" alt="">`:''}</div><div><h3>${esc(s.it.name)}</h3><p class="meta">${esc(s.it.category)} · saved ${esc(new Date(s.t).toLocaleDateString())}</p></div><button class="iconbtn on" data-act="unsave" data-id="${esc(s.id)}" aria-label="Remove from saved">${ico('heart',22,1)}</button></div>`).join('')+'</div>'}
+ const shown=S.listFilter?S.saved.filter(s=>s.list===S.listFilter):S.saved,cnt=id=>S.saved.filter(s=>s.list===id).length;
+ const bar=`<div class="listbar" role="group" aria-label="Lists"><button class="chip" data-act="listFilter" data-l="" aria-pressed="${!S.listFilter}">All · ${S.saved.length}</button>${S.lists.map(l=>`<button class="chip" data-act="listFilter" data-l="${esc(l.id)}" aria-pressed="${S.listFilter===l.id}">${esc(listName(l.id))} · ${cnt(l.id)}</button>`).join('')}<button class="chip" data-act="newList">+ New list</button></div>`;
+ const head=S.listFilter?`<div class="row listhead"><button class="btn sm ghost" data-act="copySavedList"${shown.length?'':' disabled'}>${ico('copy',16)} Copy this list</button><button class="chip" data-act="delList" data-l="${esc(S.listFilter)}">Delete list</button></div>`:(!S.lists.length?'<p class="small mute" style="margin:10px 0 0">Planning for something? Group pieces into a list, like "Sarah\'s wedding" or "Ibiza".</p>':'');
+ const empty=S.listFilter&&!shown.length?'<p class="mute" style="margin-top:14px">Nothing in this list yet. Open a saved piece and pick this list, or save new pieces while it\'s selected.</p>':'';
+ L.innerHTML=bar+head+empty+'<div class="items">'+shown.map(s=>`<div class="card" data-act="openSaved" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="thumb">${s.crop&&s.crop.startsWith('data:image/')?`<img src="${esc(s.crop)}" alt="">`:''}</div><div><h3>${esc(s.it.name)}</h3><p class="meta">${esc(s.it.category)} · saved ${esc(new Date(s.t).toLocaleDateString())}${s.list&&!S.listFilter&&listName(s.list)?' · '+esc(listName(s.list)):''}</p></div><button class="iconbtn on" data-act="unsave" data-id="${esc(s.id)}" aria-label="Remove from saved">${ico('heart',22,1)}</button></div>`).join('')+'</div>'}
 function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.length;const older=S.hiddenScans?`<button class="olderrow" data-act="plans"><b>${esc(S.hiddenScans)} older scan${S.hiddenScans===1?'':'s'}</b><span>Free keeps ${esc(Acct.cfg&&Acct.cfg.perks?Acct.cfg.perks.historyDays:7)} days. Unlock them with Pass or Plus</span></button>`:'';
  if(!S.scans.length){L.innerHTML=`<div class="empty"><h2>No scans yet</h2><p>Your scans appear here so you can come back to them.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>${older}`;return}
  L.innerHTML='<div class="grid">'+S.scans.map(s=>`<div class="scancard" data-act="openScan" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="ph">${s.img&&s.img.startsWith('data:image/')?`<img src="${esc(s.img)}" alt="">`:''}</div><div class="t"><div><h3>${(s.items||[]).length} pieces</h3><p class="meta">${esc(new Date(s.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</p></div><button class="iconbtn" data-act="delScan" data-id="${esc(s.id)}" aria-label="Delete scan">${ico('trash',20)}</button></div></div>`).join('')+'</div>'+older}
@@ -724,6 +747,7 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
  ${hero}
  <h2>${esc(it.name)}</h2>
  <p class="meta">${esc(it.category)}${it.details?' · '+esc(it.details):''}</p>
+ ${(()=>{const rec=S.detail.src==='saved'?S.saved.find(x=>x.id===S.detail.id):savedFor(it);return rec?listPicker(rec):''})()}
  <span class="badge${it.match==='distinctive'?' hot':''}">${it.match==='distinctive'?'Distinctive piece: an exact match is likely':'Common style: expect close lookalikes'}</span>
  ${chips?`<div class="sec"><p class="lab">Refine the search. Tap to include or drop details.</p><div class="row" style="gap:8px">${chips}</div></div>`:''}
  <div class="sec"><p class="lab">Search text</p><div class="qrow"><input type="text" id="qIn" value="${esc(query(it,'best'))}" aria-label="Search text"><button class="iconbtn" data-act="copyQ" aria-label="Copy search text">${ico('copy',20)}</button></div>${it.custom?'<button class="chip" data-act="resetQ" style="margin-top:8px">Reset to suggested</button>':''}</div>
@@ -737,8 +761,8 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
 /* ---------- actions ---------- */
 async function toggleSave(it){const ex=savedFor(it);if(ex){await unsave(ex.id);return}
  let crop='';try{crop=cropCanvas(it.box,240).toDataURL('image/jpeg',0.8)}catch(e){}
- const {on,custom,...base}=it,o={id:(S.scanId||'demo')+'-'+it.id,src:it.id,scan:S.scanId||null,t:Date.now(),region:S.region,crop,it:base};
- S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast('Saved');if(await Store.put('saved',o)===false){S.saved=S.saved.filter(x=>x.id!==o.id);renderPrefsBtn();renderScan();if(S.detail)renderDetail();return}track('save',{scanId:S.scanId,itemId:it.id,savedId:o.id})}
+ const {on,custom,...base}=it,list=S.lists.some(l=>l.id===S.curList)?S.curList:null,o={id:(S.scanId||'demo')+'-'+it.id,src:it.id,scan:S.scanId||null,t:Date.now(),region:S.region,crop,it:base,list};
+ S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast(list?`Saved to ${listName(list)}`:'Saved');if(await Store.put('saved',o)===false){S.saved=S.saved.filter(x=>x.id!==o.id);renderPrefsBtn();renderScan();if(S.detail)renderDetail();return}track('save',{scanId:S.scanId,itemId:it.id,savedId:o.id})}
 async function unsave(id){track('unsave',{savedId:id});S.saved=S.saved.filter(s=>s.id!==id);renderPrefsBtn();renderScan();renderSaved();toast('Removed from saved');await Store.del('saved',id)}
 function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(msg),()=>toast('Couldn\'t copy'))}catch(e){toast('Couldn\'t copy')}}
 async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.region,dept:S.dept,price:S.price,shops:S.shops})}
@@ -775,6 +799,12 @@ document.addEventListener('click',async e=>{
   case'unsaveD':{const id=S.detail.id;closeSheet();unsave(id);break}
   case'unsave':unsave(t.dataset.id);break;
   case'openSaved':openDetail('saved',t.dataset.id);break;
+  case'listFilter':S.listFilter=t.dataset.l||null;S.curList=S.listFilter;renderSaved();break;
+  case'newList':newList().then(o=>{if(o){S.listFilter=o.id;S.curList=o.id;renderSaved()}});break;
+  case'delList':deleteList(t.dataset.l);break;
+  case'pieceList':setPieceList(t.dataset.id,t.dataset.l||null);break;
+  case'pieceNewList':{const id=t.dataset.id;newList().then(o=>{if(o)setPieceList(id,o.id)});break}
+  case'copySavedList':{const items=S.saved.filter(s=>s.list===S.listFilter);track('copy_list');copy(`${listName(S.listFilter)}\n`+items.map((s,n)=>{const it=s.live||(s.live=norm(s.it,s.it.box,s.it.lang));return`${n+1}. ${it.name}: ${shopLinks(it,'best')[0]?.u||''}`}).join('\n'),'List copied');break}
   case'openScan':openScan(t.dataset.id);break;
   case'delScan':track('scan_delete',{scanId:t.dataset.id});S.scans=S.scans.filter(s=>s.id!==t.dataset.id);renderHistory();toast('Scan deleted');Store.del('scans',t.dataset.id);break;
   case'clearHist':{const ids=S.scans.map(s=>s.id);S.scans=[];renderHistory();toast('History cleared');if(Store.api){try{await api('/scans',{method:'DELETE'})}catch(e){toast('Couldn\'t clear your history')}}else for(const id of ids)await Store.del('scans',id);break}

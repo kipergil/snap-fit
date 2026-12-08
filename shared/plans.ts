@@ -75,7 +75,7 @@ export function planCatalog(
       id: "free",
       name: "Free",
       price: null,
-      perks: ["All shops and price filters", "History for 7 days and 20 saved pieces, on every device"],
+      perks: ["All shops and price filters", "History for 7 days, 20 saved pieces and 1 list, on every device"],
       ...limits.free,
     },
     {
@@ -100,7 +100,7 @@ export function planCatalog(
       perks: [
         "More scans every day, all year round",
         "Deep scan: finer brand, fabric and cut detail",
-        "Full history and unlimited saved pieces",
+        "Full history, unlimited saved pieces and lists",
       ],
       ...limits.basic,
     },
