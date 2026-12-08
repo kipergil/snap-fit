@@ -12,6 +12,7 @@ import { HttpError, route } from "./lib/http.js";
 import { isMockSubscription, mockSubscriptionFields } from "./lib/mock-billing.js";
 import { billingMode, billingOffers, getStripe, passPriceFor, priceFor } from "./lib/stripe.js";
 import { eventsBody, recordEvents } from "./services/events.js";
+import { monthStats } from "./services/stats.js";
 import {
   deleteAllScans,
   deleteSaved,
@@ -76,6 +77,14 @@ const utmValue = z
   .max(64)
   .regex(/^[\w.\-+ ]*$/)
   .nullish();
+
+router.get(
+  "/me/stats",
+  route(async (req, res) => {
+    const user = await requireCurrentUser(req);
+    res.json({ stats: await monthStats(user) });
+  }),
+);
 
 const profilePatch = z.object({
   country: z.enum(COUNTRIES).optional(),
