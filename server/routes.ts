@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { COUNTRIES, PAID_PLANS, type Country } from "../shared/enums.js";
+import { COUNTRIES, PAID_PLANS, PLANS, type Country } from "../shared/enums.js";
 import { planCatalog } from "../shared/plans.js";
 import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
 import { getCurrentUser, requireCurrentUser } from "./clerkAuth.js";
@@ -9,7 +9,8 @@ import { analyseImage } from "./lib/anthropic.js";
 import { directusConfigured } from "./lib/directus.js";
 import { guestKeys } from "./lib/guest.js";
 import { HttpError, route } from "./lib/http.js";
-import { billingConfigured, getStripe, priceFor } from "./lib/stripe.js";
+import { isMockSubscription, mockSubscriptionFields } from "./lib/mock-billing.js";
+import { billingMode, getStripe, priceFor } from "./lib/stripe.js";
 import { eventsBody, recordEvents } from "./services/events.js";
 import {
   deleteAllScans,
@@ -48,7 +49,8 @@ router.get(
     res.json({
       clerkPublishableKey: c.clerkEnabled ? c.CLERK_PUBLISHABLE_KEY : null,
       accounts: accountsOn(),
-      billing: billingConfigured(),
+      billing: billingMode() !== "off",
+      billingMode: billingMode(),
       plans: planCatalog(c.limits),
       itemCallsPerScan: c.ITEM_CALLS_PER_SCAN,
     });
@@ -98,7 +100,7 @@ router.delete(
   route(async (req, res) => {
     const user = await requireCurrentUser(req);
     const stripe = getStripe();
-    if (stripe && user.stripe_subscription_id && ["active", "trialing", "past_due"].includes(user.stripe_subscription_status ?? "")) {
+    if (stripe && user.stripe_subscription_id && !isMockSubscription(user.stripe_subscription_id) && ["active", "trialing", "past_due"].includes(user.stripe_subscription_status ?? "")) {
       await stripe.subscriptions.cancel(user.stripe_subscription_id).catch((e) => console.warn("Cancel on delete failed", e));
     }
     await deleteUser(user.id);
@@ -241,13 +243,24 @@ router.post(
 /* ---------- billing ---------- */
 
 const checkoutBody = z.object({ plan: z.enum(PAID_PLANS) });
+const mockCheckoutBody = z.object({ plan: z.enum(PLANS) });
 
 router.post(
   "/billing/checkout",
   route(async (req, res) => {
-    const stripe = getStripe();
-    if (!stripe || !billingConfigured()) throw new HttpError(503, "Upgrades aren't available yet.");
+    const mode = billingMode();
+    if (mode === "off") throw new HttpError(503, "Upgrades aren't available yet.");
     const user = await requireCurrentUser(req);
+
+    // Test billing: approve straight away. Any plan, including back to free, so switching can be tried too.
+    if (mode === "mock") {
+      const { plan } = mockCheckoutBody.parse(req.body);
+      const updated = await updateUser(user.id, mockSubscriptionFields(plan, user.id));
+      res.json({ mock: true, user: publicUser(updated) });
+      return;
+    }
+
+    const stripe = getStripe()!;
     const { plan } = checkoutBody.parse(req.body);
 
     // One subscription per user: plan changes and cancellations go through the portal.

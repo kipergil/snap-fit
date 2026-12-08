@@ -36,6 +36,11 @@ const envSchema = z.object({
   STRIPE_PRICE_BASIC_TRY: optional,
   STRIPE_PRICE_PREMIUM_GBP: optional,
   STRIPE_PRICE_PREMIUM_TRY: optional,
+  // Test billing: upgrades are approved at once with no payment (see server/lib/mock-billing.ts).
+  BILLING_MOCK: z
+    .string()
+    .optional()
+    .transform((v) => v === "true" || v === "1"),
 
   // Claude (outfit scanning)
   ANTHROPIC_API_KEY: optional,

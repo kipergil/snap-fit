@@ -3,6 +3,7 @@ import { COUNTRIES, type Country, type Department } from "../../shared/enums.js"
 import type { SnapStealUserRow } from "../../shared/directus-schema.js";
 import { config } from "../config.js";
 import { getServiceDirectusClient } from "../lib/directus.js";
+import { isMockSubscription } from "../lib/mock-billing.js";
 
 export type User = SnapStealUserRow;
 
@@ -104,5 +105,6 @@ export function publicUser(user: User) {
     subscriptionStatus: user.stripe_subscription_status,
     currentPeriodEnd: user.current_period_end,
     hasBilling: Boolean(user.stripe_customer_id),
+    testPlan: isMockSubscription(user.stripe_subscription_id),
   };
 }

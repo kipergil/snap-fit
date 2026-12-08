@@ -426,7 +426,7 @@ const Acct={cfg:null,clerk:null,user:null,quota:null,uid:null,
   renderAcct();await afterCheckout()},
  async changed(){const id=this.clerk&&this.clerk.user?this.clerk.user.id:null;if(id===this.uid)return;this.uid=id;
   await this.refresh();Store.api=!!(this.user&&this.on());if(Store.api)await importLocal();await loadAll();renderAcct();
-  if(this.user&&S.retry&&this.quota&&this.quota.remaining>0){const b=S.retry;closeSheet();startScan(b)}},
+  if(this.user)await resumePending()},
  async refresh(){try{const d=await api('/me?region='+S.region);this.user=d.user;this.quota=d.quota}catch(e){this.user=null}renderAcct()}
 };
 /* Clerk Core 3: clerk-js@6 plus @clerk/ui@1 (the prebuilt sign-in/profile screens), both served by the key's frontend API */
@@ -454,7 +454,8 @@ function renderAcct(){const b=$('#acctBtn');if(!b)return;const u=Acct.user,q=Acc
   b.className='pill acct'+(u?'':' out');b.innerHTML=u?`${left}<span class="av">${avatar(u)}</span>`:`${left}${Acct.clerk?'<span>Sign in</span>':''}`;
   b.setAttribute('aria-label',[u?'Your account':Acct.clerk?'Sign in':'Scans',quotaText(q)].filter(Boolean).join(', '))}
  if(S.view==='settings'&&!document.activeElement?.matches?.('#shopQ'))renderSettings()}
-function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t available yet');return}track('signin_prompt');Acct.clerk.openSignIn({})}
+async function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t available yet');return}track('signin_prompt');await stashPending();Acct.clerk.openSignIn({})}
+const mockBilling=()=>!!(Acct.cfg&&Acct.cfg.billingMode==='mock');
 function openPlans(reason){closeSheet();S.panel='plans';S.planReason=reason||'';track('plans_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPlans();$('#sheet').scrollTop=0}
 function renderPlans(){const el=$('#sheet'),u=Acct.user,cur=u?u.plan:'guest',q=Acct.quota,plans=(Acct.cfg&&Acct.cfg.plans||[]).filter(p=>p.id!=='guest');
  const lim=p=>`${p.scans} scan${p.scans===1?'':'s'} ${p.window==='hour'?'an hour':p.window==='day'?'a day':'in total'}`;
@@ -463,27 +464,35 @@ function renderPlans(){const el=$('#sheet'),u=Acct.user,cur=u?u.plan:'guest',q=A
  <div class="plans">${plans.map(p=>{const price=p.price?p.price[S.region]||p.price.uk:'Free',hot=p.id==='premium'?' acc':'';let cta='';
   if(p.id===cur)cta='<span class="badge">Your plan</span>';
   else if(!u)cta=Acct.clerk?`<button class="btn sm${hot}" data-act="signin">${p.id==='free'?'Sign in free':'Sign in to upgrade'}</button>`:'';
+  else if(mockBilling())cta=`<button class="btn sm${p.id==='free'?' ghost':hot}" data-act="checkout" data-plan="${esc(p.id)}">${p.id==='free'?'Switch to Free':(cur==='free'?'Get ':'Switch to ')+esc(p.name)}</button>`;
   else if(p.id==='free')cta=u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':'';
   else if(u.plan!=='free')cta='<button class="btn sm ghost" data-act="portal">Switch in Manage billing</button>';
   else cta=Acct.cfg.billing?`<button class="btn sm${hot}" data-act="checkout" data-plan="${esc(p.id)}">Get ${esc(p.name)}</button>`:'<span class="small mute">Coming soon</span>';
   return`<div class="plan${p.id===cur?' cur':''}${p.id==='premium'?' hot':''}"><div class="row"><h3>${esc(p.name)}</h3><span class="pr">${esc(price)}</span></div><b>${esc(lim(p))}</b><ul>${p.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${cta}</div>`}).join('')}</div>
- <p class="small mute" style="margin-top:12px">Paid plans renew monthly. Cancel any time in Manage billing.</p>`}
+ <p class="small mute" style="margin-top:12px">${mockBilling()?'<span class="badge">Test mode</span> Plans switch straight away and no payment is taken.':'Paid plans renew monthly. Cancel any time in Manage billing.'}</p>`}
 function acctCard(){if(!Acct.cfg||(!Acct.on()&&!Acct.quota))return'';const u=Acct.user,q=Acct.quota;
  const meter=q?`<div class="meter" role="progressbar" aria-label="Scans used" aria-valuemin="0" aria-valuemax="${q.limit}" aria-valuenow="${q.used}"><i style="width:${q.limit?Math.min(100,q.used/q.limit*100):100}%"></i></div><p class="small mute" style="margin:0">${esc(quotaText(q))} · ${esc(q.used)} of ${esc(q.limit)} used${q.window!=='total'?' · '+esc(resetText(q)):''}</p>`:'';
  if(!u)return`<div class="setcard"><h2>Account</h2><p class="small mute">You're scanning as a guest.${Acct.on()?' Sign in for free scans every day, with your saved pieces and history on every device.':''}</p>${meter}<div class="btnrow">${Acct.clerk?'<button class="btn sm acc" data-act="signin">Sign in or create account</button>':''}${Acct.on()?'<button class="btn sm ghost" data-act="plans">See plans</button>':''}</div></div>`;
  return`<div class="setcard"><div class="acctrow"><span class="av">${avatar(u)}</span><div><h2 style="margin:0">${esc(u.fullName||u.email||'Your account')}</h2><p class="small mute" style="margin:0">${esc(u.fullName?u.email||'':'')}</p></div></div>
- <p style="margin:16px 0 0"><b>${esc(planName(u.plan))} plan</b>${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· paid until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString())}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
- <div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Plans</button>'}${u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
+ <p style="margin:16px 0 0"><b>${esc(planName(u.plan))} plan</b>${u.testPlan?' <span class="badge">Test</span>':''}${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· ${u.testPlan?'active':'paid'} until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString())}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
+ <div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Change plan</button>'}${u.hasBilling&&!mockBilling()?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
  <div class="btnrow"><button class="chip" data-act="delAcct">Delete my SnapSteal data</button></div></div>`}
-async function checkout(plan){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan}});location.href=d.url}catch(e){if(e.needs==='portal')return portal();toast(e.message||'Couldn\'t start checkout')}}
+async function checkout(plan){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan}});
+  if(d.mock){Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(`You're on ${planName(d.user.plan)} (test, no payment).`);await resumePending();return}
+  location.href=d.url}catch(e){if(e.needs==='portal')return portal();toast(e.message||'Couldn\'t start checkout')}}
 async function portal(){try{const d=await api('/billing/portal',{method:'POST'});location.href=d.url}catch(e){toast(e.message||'Couldn\'t open billing')}}
 async function stashPending(){if(!S.retry)return;try{const u=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(S.retry)});sessionStorage.setItem('snapfit:pending',u)}catch(e){}}
 async function afterCheckout(){const p=new URLSearchParams(location.search),c=p.get('checkout');if(!c&&!p.get('billing'))return;history.replaceState(null,'',location.pathname);
  if(c==='success'){toast('Payment received. Updating your plan…');for(let i=0;i<8&&Acct.user&&Acct.user.plan==='free';i++){await new Promise(r=>setTimeout(r,1500));await Acct.refresh()}
   toast(Acct.user&&Acct.user.plan!=='free'?`You're on ${planName(Acct.user.plan)}. Happy scanning!`:'Your plan will update in a moment.')}
  else if(c==='cancel')toast('Checkout cancelled');else await Acct.refresh();
- let u=null;try{u=sessionStorage.getItem('snapfit:pending');sessionStorage.removeItem('snapfit:pending')}catch(e){}
- if(u&&c==='success'&&Acct.quota&&Acct.quota.remaining>0){try{const b=await(await fetch(u)).blob();startScan(new File([b],'photo.jpg',{type:'image/jpeg'}))}catch(e){}}}
+ if(c==='success')await resumePending();else dropPending()}
+function dropPending(){try{sessionStorage.removeItem('snapfit:pending')}catch(e){}}
+/* Re-run the scan that hit the limit, after sign-in or an upgrade. The photo is kept in memory (S.retry) or, across a redirect, in sessionStorage. */
+async function resumePending(){if(!(Acct.quota&&Acct.quota.remaining>0))return;let f=S.retry,u=null;S.retry=null;
+ try{u=sessionStorage.getItem('snapfit:pending');sessionStorage.removeItem('snapfit:pending')}catch(e){}
+ if(!f&&u){try{const b=await(await fetch(u)).blob();f=new File([b],'photo.jpg',{type:b.type||'image/jpeg'})}catch(e){}}
+ dropPending();if(f){closeSheet();startScan(f)}}
 function applyPrefs(p){if(p&&R[p.region])S.region=p.region;if(p&&['','women','men'].includes(p.dept))S.dept=p.dept||'';if(p&&p.price&&typeof p.price==='object')S.price=p.price;if(p&&p.shops&&typeof p.shops==='object')for(const k of Object.keys(R))if(Array.isArray(p.shops[k]))S.shops[k]=p.shops[k].map(String)}
 async function loadAll(){applyPrefs(await Store.prefs());const[sv,sc]=await Promise.all([Store.list('saved'),Store.list('scans')]);
  S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.scans=(sc||[]).filter(s=>s&&s.img);renderPrefsBtn();renderSaved();renderHistory();if(S.view==='settings')renderSettings()}

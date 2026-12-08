@@ -35,3 +35,9 @@ export function billingConfigured(): boolean {
   const ids = stripePriceIds();
   return Boolean(config().STRIPE_SECRET_KEY && (ids.basic.gbp || ids.basic.try) && (ids.premium.gbp || ids.premium.try));
 }
+
+/** "mock" when BILLING_MOCK is on (takes priority), "stripe" when Stripe is fully set, else "off". */
+export function billingMode(): "mock" | "stripe" | "off" {
+  if (config().BILLING_MOCK) return "mock";
+  return billingConfigured() ? "stripe" : "off";
+}
