@@ -44,7 +44,7 @@ const envSchema = z.object({
   SNAPFIT_MAX_TOKENS: int(8000),
 
   // App
-  APP_BASE_URL: z.string().url().default("https://snapsteal.vercel.app"),
+  APP_BASE_URL: z.string().url().default("https://www.snapsteal.xyz"),
   GUEST_HASH_SALT: z.string().default("snapsteal-dev-salt"),
   ADMIN_EMAILS: z.string().default(""),
 
