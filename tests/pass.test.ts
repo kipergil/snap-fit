@@ -55,3 +55,12 @@ describe("Plus yearly", () => {
     expect(mockSubscriptionFields("basic", "u1", now, "year").current_period_end).toBe("2027-12-08T12:00:00.000Z");
   });
 });
+
+import { isPaidPlan } from "../shared/plans.js";
+describe("paid perks", () => {
+  it("Pass, Plus and Premium get deep scan and full history; Free and guests don't", () => {
+    expect(["pass", "basic", "premium"].every((p) => isPaidPlan(p as never))).toBe(true);
+    expect(isPaidPlan("free")).toBe(false);
+    expect(isPaidPlan("guest")).toBe(false);
+  });
+});

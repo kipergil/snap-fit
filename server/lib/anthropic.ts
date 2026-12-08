@@ -23,12 +23,14 @@ export interface VisionResult {
  * "low": tagging clothes doesn't need long reasoning, and adaptive thinking
  * counts toward max_tokens, so a high effort could cut the JSON off.
  */
-export async function analyseImage(prompt: string, imageBase64: string): Promise<VisionResult> {
-  const { SNAPFIT_MODEL, SNAPFIT_EFFORT, SNAPFIT_MAX_TOKENS } = config();
+export async function analyseImage(prompt: string, imageBase64: string, opts: { deep?: boolean } = {}): Promise<VisionResult> {
+  const c = config();
+  // Deep scan (paid plans): more effort, a bigger budget for it, and optionally a different model.
+  const model = opts.deep ? (c.SNAPFIT_DEEP_MODEL ?? c.SNAPFIT_MODEL) : c.SNAPFIT_MODEL;
   const message = await getClient().messages.create({
-    model: SNAPFIT_MODEL,
-    max_tokens: SNAPFIT_MAX_TOKENS,
-    output_config: { effort: SNAPFIT_EFFORT },
+    model,
+    max_tokens: opts.deep ? c.SNAPFIT_MAX_TOKENS_PAID : c.SNAPFIT_MAX_TOKENS,
+    output_config: { effort: opts.deep ? c.SNAPFIT_EFFORT_PAID : c.SNAPFIT_EFFORT },
     messages: [
       {
         role: "user",

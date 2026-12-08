@@ -194,6 +194,8 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .plan .pr{font:22px/1.1 "DM Serif Display",Georgia,serif}
 .plan ul{margin:2px 0 6px;padding-left:18px;color:var(--mute);font-size:14px}
 .plan .pr small{font:600 13px/1 inherit;font-family:inherit;color:var(--mute)}
+.deeprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.badge.deep{margin:0;background:var(--soft);color:var(--acc);font-weight:600}
+.olderrow{display:grid;gap:2px;width:100%;text-align:left;margin-top:14px;padding:14px 16px;border-radius:16px;border:1.5px dashed var(--line);background:none;color:var(--ink);cursor:pointer}.olderrow span{font-size:13px;color:var(--mute)}
 .valuestrip{display:flex;align-items:center;gap:6px;margin:12px 2px 0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .stats div{background:var(--bg);border-radius:14px;padding:12px 10px;display:grid;gap:2px}
@@ -423,12 +425,12 @@ const Store={db:null,id:null,
  async savePrefs(p){ls.set('prefs',p);if(this.db){try{await this.base().set(p)}catch(e){}}
   if(this.api){try{const d=await api('/me',{method:'PATCH',body:{country:p.region,department:p.dept,prefs:{price:p.price,shops:p.shops}}});Acct.user=d.user}catch(e){}}},
  async list(c){if(this.db){try{const s=await timeout(this.base().collection(c).orderBy('t','desc').limit(c==='scans'?24:300).get(),10000);return s.docs.map(d=>({...d.data(),id:d.id}))}catch(e){this.fail()}}
-  if(this.api){try{return(await api('/'+c))[c]||[]}catch(e){toast(c==='scans'?'Couldn\'t load your history':'Couldn\'t load your saved pieces');return[]}}
+  if(this.api){try{const d=await api('/'+c);if(c==='scans')S.hiddenScans=d.hiddenCount||0;return d[c]||[]}catch(e){toast(c==='scans'?'Couldn\'t load your history':'Couldn\'t load your saved pieces');return[]}}
   return ls.get(c,[])},
  async put(c,o){if(this.db){try{await this.base().collection(c).doc(o.id).set(o);return true}catch(e){if(e&&e.code==='quota_exceeded'){toast('Storage is full. Delete some saved items.');return false}this.fail()}}
   if(this.api){try{await api(`/${c}/${enc(o.id)}`,{method:'PUT',body:c==='scans'?
    {region:o.region,dept:o.dept||'',lang:o.lang,w:o.w,h:o.h,img:o.img,thumb:o.thumb||null,faces:o.faces||[],quality:o.quality||null,items:o.items||[]}:
-   {scanId:o.scan||null,itemId:o.src,region:o.region,crop:o.crop||'',it:o.it}});return true}catch(e){toast('Couldn\'t save that to your account');return false}}
+   {scanId:o.scan||null,itemId:o.src,region:o.region,crop:o.crop||'',it:o.it}});return true}catch(e){if(e&&e.status===402&&e.perk){toast(e.message);setTimeout(()=>openPlans(),900);return false}toast('Couldn\'t save that to your account');return false}}
   const a=ls.get(c,[]).filter(x=>x.id!==o.id);a.unshift(o);while(a.length&&!ls.set(c,a.slice(0,c==='scans'?6:120)))a.pop();return true},
  async del(c,id){if(this.db){try{await this.base().collection(c).doc(id).delete();return}catch(e){this.fail()}}
   if(this.api){try{await api(`/${c}/${enc(id)}`,{method:'DELETE'})}catch(e){toast('Couldn\'t delete that')}return}
@@ -491,7 +493,10 @@ async function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t avail
 const mockBilling=()=>!!(Acct.cfg&&Acct.cfg.billingMode==='mock');
 function openPlans(reason){closeSheet();S.panel='plans';S.planReason=reason||'';track('plans_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPlans();$('#sheet').scrollTop=0}
 /* Out-of-scans paywall: their photo, one lead offer (by intent, else the A/B variant), the other as a second choice. */
-function openPaywall(){closeSheet();S.panel='paywall';track('paywall_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPaywall();$('#sheet').scrollTop=0}
+const isPaidUser=()=>!!(Acct.user&&['pass','basic','premium'].includes(Acct.user.activePlan||Acct.user.plan));
+/* Deep scan upsell: keep this photo waiting, then rescan it deep once they're on Pass or Plus. */
+function deepScan(){if(!S.lastBlob)return;if(isPaidUser()){startScan(S.lastBlob);return}S.retry=S.lastBlob;openPaywall('deep')}
+function openPaywall(reason){closeSheet();S.panel='paywall';S.pwReason=reason||'limit';track('paywall_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPaywall();$('#sheet').scrollTop=0}
 function retryUrl(){if(!S.retry)return'';if(S.retryUrlFor!==S.retry){if(S.retryUrl)URL.revokeObjectURL(S.retryUrl);S.retryUrl=URL.createObjectURL(S.retry);S.retryUrlFor=S.retry}return S.retryUrl}
 function renderPaywall(){const el=$('#sheet'),u=Acct.user,q=Acct.quota,cfg=Acct.cfg||{},off=cfg.offers||{},plan=id=>(cfg.plans||[]).find(p=>p.id===id);
  const pass=plan('pass'),plus=plan('basic'),img=retryUrl(),trial=!!(u&&u.trialAvailable&&cfg.trialDays&&u.plan==='free');
@@ -507,7 +512,7 @@ function renderPaywall(){const el=$('#sheet'),u=Acct.user,q=Acct.quota,cfg=Acct.
  if(u&&main.includes('data-plan="pass"'))fine=(fine?fine+' ':'')+`The Pass is one payment of ${priceOf(pass)} for ${pass.days} days, with no subscription.`;
  el.innerHTML=`<div class="shead"><span class="small mute">Keep scanning</span><button class="iconbtn" data-act="paywallClose" aria-label="Close">${ico('x',22)}</button></div>
  ${img?`<div class="pwphoto"><img src="${img}" alt="Your photo, waiting to be scanned"><span class="pwwait">⏳ Ready to scan</span></div>`:''}
- <h2 style="margin-top:14px">Your scan is ready to go</h2><p class="mute" style="margin-top:4px">${used} ${esc(resetText(q))}</p>
+ ${S.pwReason==='deep'?'<h2 style="margin-top:14px">Get a deep scan</h2><p class="mute" style="margin-top:4px">Pass and Plus look closer: finer brand, fabric and cut detail, so searches find nearer matches. We\'ll rescan this photo as soon as you\'re in.</p>':`<h2 style="margin-top:14px">Your scan is ready to go</h2><p class="mute" style="margin-top:4px">${used} ${esc(resetText(q))}</p>`}
  <div class="pwact">${main}</div>${fine?`<p class="small mute pwnote">${fine}</p>`:''}
  <div class="row pwlinks"><button class="chip" data-act="plansLimit">See all plans</button><button class="chip" data-act="paywallClose">Not now</button></div>`}
 const passLeft=u=>u&&u.passUntil?Math.max(0,Math.ceil((new Date(u.passUntil)-Date.now())/864e5)):0;
@@ -619,7 +624,7 @@ Return ONLY JSON: {"item":{"name":"short retail-style product name in English","
 ${r.lang!=='English'?`Write noun, colour, material, fit and keywords in ${r.lang}.\n`:''}If the crop shows no wearable item, return {"item":null}.`}
 const toB64=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(b)});
 async function ask(kind,blob){
- if(AI&&AI.hosted){const d=await api('/scan',{method:'POST',body:{kind,region:S.region,dept:S.dept,image:await toB64(blob),scanId:S.scanId}});if(d.quota){Acct.quota=d.quota;renderAcct()}return d.result||{}}
+ if(AI&&AI.hosted){const d=await api('/scan',{method:'POST',body:{kind,region:S.region,dept:S.dept,image:await toB64(blob),scanId:S.scanId}});if(d.quota){Acct.quota=d.quota;renderAcct()}if(kind==='outfit')S.deep=!!d.deep;return d.result||{}}
  const prompt=kind==='outfit'?scanPrompt():onePrompt(),o={images:[blob],modelTier:'default'};let v=AI.json?await AI.json(prompt,o):(await AI(prompt,o)).text;if(typeof v==='string'){const m=v.match(/\{[\s\S]*\}/);v=m?JSON.parse(m[0]):{}}return v||{}}
 function aiError(e){const c=e&&e.code;if(e&&e.status&&e.status!==429&&e.message&&!/^HTTP /.test(e.message))return e.message;return c==='not_granted'?'Photo analysis needs your permission. Try again and allow it.':c==='rate_limited'?'Too many scans in a short time. Wait a minute and try again.':'Couldn\'t analyse that photo. Try again or use another photo.'}
 
@@ -630,7 +635,7 @@ async function startScan(file){
  closeSheet();S.preparing=true;S.busy=false;S.items=[];S.err='';S.retry=null;go('scan');
  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
  const blob=await toJpeg(file).catch(()=>null);if(!blob){S.preparing=false;renderScan();toast('Couldn\'t read that image. Try a JPEG or PNG.');return}
- S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.lang=reg().lang;S.drawing=false;
+ S.items=[];S.faces=[];S.sel=-1;S.filter='all';S.err='';S.quality='good';S.scanId=uid();S.deep=false;S.lastBlob=blob;S.lang=reg().lang;S.drawing=false;
  await setPhoto(URL.createObjectURL(blob)).catch(()=>{});S.preparing=false;
  if(!S.photo){renderScan();toast('Couldn\'t open that image');return}
  if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapSteal on claude.ai while signed in, or try the sample outfit.';renderScan();return}
@@ -655,7 +660,7 @@ async function identifyDraft(){const b=S.draft;if(!b||!AI||!AIimg){toast('Photo 
  if(AI.hosted&&!S.scanId){toast('Add item works on photos you scan yourself');return}
  const c=cropCanvas(b,768,0.02);let blob;try{blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.88))}catch(e){toast('Couldn\'t read that area');return}
  S.drawing=false;S.busy=true;renderScan();$('#busyText').textContent='Identifying that item…';
- try{const v=await ask('item',blob);if(v.item&&(v.item.name||v.item.noun)){const it=norm(v.item,b);S.items.push(it);S.filter='all';S.sel=S.items.length-1;saveScan();toast('Item added')}else toast('No clothing found in that area')}catch(e){toast(aiError(e))}
+ try{const v=await ask('item',blob);if(v.item&&(v.item.name||v.item.noun)){const it=norm(v.item,b);S.items.push(it);S.filter='all';S.sel=S.items.length-1;saveScan();toast('Item added')}else toast('No clothing found in that area')}catch(e){toast(aiError(e));if(e&&e.status===402&&e.perk)setTimeout(()=>openPlans(),900)}
  S.busy=false;S.draft=null;renderScan();if(S.sel>-1)openDetail('scan',S.items[S.sel].id)}
 
 /* ---------- rendering ---------- */
@@ -682,6 +687,8 @@ function renderScan(){
  if(!S.busy&&S.items.length&&S.lang!==reg().lang)notes+=`<div class="note">These searches were written in ${esc(S.lang)}. Rescan the photo to get ${esc(reg().lang)} searches for ${esc(reg().label)} shops.</div>`;
  if(!S.busy&&!S.err&&S.items.length&&!S.scanId)notes+=`<div class="note">This is a sample with ready-made results. Upload your own photo to run a live scan.</div>`;
  if(!S.busy&&!S.err&&S.items.length&&S.scanId&&!S.intent)notes+=`<div class="note intentq"><b>What are you shopping for?</b> <span class="mute">We'll tune results for you.</span><div class="row">${INTENTS.map(([v,e,l])=>`<button class="chip" data-act="intent" data-v="${v}"><span aria-hidden="true">${e}</span> ${esc(l)}</button>`).join('')}<button class="chip mute" data-act="intent" data-v="skip">Not now</button></div></div>`;
+ if(!S.busy&&!S.err&&S.items.length&&S.scanId&&AI&&AI.hosted){if(S.deep)notes+=`<div class="deeprow"><span class="badge deep">✨ Deep scan</span><span class="small mute">Finer brand, fabric and cut detail</span></div>`;
+  else if(Acct.user&&!isPaidUser()&&Acct.cfg&&Acct.cfg.billing)notes+=`<div class="deeprow"><button class="chip" data-act="deepScan">✨ Run a deep scan</button><span class="small mute">Finer brand, fabric and cut detail</span></div>`}
  $('#notes').innerHTML=notes;
  $('#count').textContent=S.busy?'Finding garments':S.items.length?`${S.items.length} piece${S.items.length>1?'s':''} found`:S.err?'No results':'Nothing found';
  $('#copyBtn').hidden=!S.items.length||S.busy;
@@ -699,9 +706,9 @@ function renderScan(){
 function renderSaved(){renderPrefsBtn();const L=$('#savedList');
  if(!S.saved.length){L.innerHTML=`<div class="empty"><h2>Nothing saved yet</h2><p>Tap the heart on any piece to keep it here with its shopping links.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>`;return}
  L.innerHTML='<div class="items">'+S.saved.map(s=>`<div class="card" data-act="openSaved" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="thumb">${s.crop&&s.crop.startsWith('data:image/')?`<img src="${esc(s.crop)}" alt="">`:''}</div><div><h3>${esc(s.it.name)}</h3><p class="meta">${esc(s.it.category)} · saved ${esc(new Date(s.t).toLocaleDateString())}</p></div><button class="iconbtn on" data-act="unsave" data-id="${esc(s.id)}" aria-label="Remove from saved">${ico('heart',22,1)}</button></div>`).join('')+'</div>'}
-function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.length;
- if(!S.scans.length){L.innerHTML=`<div class="empty"><h2>No scans yet</h2><p>Your scans appear here so you can come back to them.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>`;return}
- L.innerHTML='<div class="grid">'+S.scans.map(s=>`<div class="scancard" data-act="openScan" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="ph">${s.img&&s.img.startsWith('data:image/')?`<img src="${esc(s.img)}" alt="">`:''}</div><div class="t"><div><h3>${(s.items||[]).length} pieces</h3><p class="meta">${esc(new Date(s.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</p></div><button class="iconbtn" data-act="delScan" data-id="${esc(s.id)}" aria-label="Delete scan">${ico('trash',20)}</button></div></div>`).join('')+'</div>'}
+function renderHistory(){const L=$('#histList');$('#clearHist').hidden=!S.scans.length;const older=S.hiddenScans?`<button class="olderrow" data-act="plans"><b>${esc(S.hiddenScans)} older scan${S.hiddenScans===1?'':'s'}</b><span>Free keeps ${esc(Acct.cfg&&Acct.cfg.perks?Acct.cfg.perks.historyDays:7)} days. Unlock them with Pass or Plus</span></button>`:'';
+ if(!S.scans.length){L.innerHTML=`<div class="empty"><h2>No scans yet</h2><p>Your scans appear here so you can come back to them.</p><button class="btn" data-act="toScan" style="margin-top:10px">Scan an outfit</button></div>${older}`;return}
+ L.innerHTML='<div class="grid">'+S.scans.map(s=>`<div class="scancard" data-act="openScan" data-id="${esc(s.id)}" role="button" tabindex="0"><div class="ph">${s.img&&s.img.startsWith('data:image/')?`<img src="${esc(s.img)}" alt="">`:''}</div><div class="t"><div><h3>${(s.items||[]).length} pieces</h3><p class="meta">${esc(new Date(s.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</p></div><button class="iconbtn" data-act="delScan" data-id="${esc(s.id)}" aria-label="Delete scan">${ico('trash',20)}</button></div></div>`).join('')+'</div>'+older}
 
 /* ---------- detail sheet ---------- */
 function detailItem(){const d=S.detail;if(!d)return null;if(d.src==='scan')return S.items.find(x=>x.id===d.id)||null;const s=S.saved.find(x=>x.id===d.id);return s?s.live||(s.live=norm(s.it,s.it.box,s.it.lang)):null}
@@ -731,7 +738,7 @@ function renderDetail(){const it=detailItem(),el=$('#sheet');if(!it){closeSheet(
 async function toggleSave(it){const ex=savedFor(it);if(ex){await unsave(ex.id);return}
  let crop='';try{crop=cropCanvas(it.box,240).toDataURL('image/jpeg',0.8)}catch(e){}
  const {on,custom,...base}=it,o={id:(S.scanId||'demo')+'-'+it.id,src:it.id,scan:S.scanId||null,t:Date.now(),region:S.region,crop,it:base};
- S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast('Saved');await Store.put('saved',o);track('save',{scanId:S.scanId,itemId:it.id,savedId:o.id})}
+ S.saved.unshift(o);renderPrefsBtn();renderScan();if(S.detail)renderDetail();toast('Saved');if(await Store.put('saved',o)===false){S.saved=S.saved.filter(x=>x.id!==o.id);renderPrefsBtn();renderScan();if(S.detail)renderDetail();return}track('save',{scanId:S.scanId,itemId:it.id,savedId:o.id})}
 async function unsave(id){track('unsave',{savedId:id});S.saved=S.saved.filter(s=>s.id!==id);renderPrefsBtn();renderScan();renderSaved();toast('Removed from saved');await Store.del('saved',id)}
 function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(msg),()=>toast('Couldn\'t copy'))}catch(e){toast('Couldn\'t copy')}}
 async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.region,dept:S.dept,price:S.price,shops:S.shops})}
@@ -796,6 +803,7 @@ document.addEventListener('click',async e=>{
   case'plans':openPlans();break;
   case'checkout':checkout(t.dataset.plan,t.dataset.interval);break;
   case'paywall':openPaywall();break;
+  case'deepScan':deepScan();break;
   case'paywallClose':track('paywall_dismiss');closeSheet();renderScan();break;
   case'plansLimit':openPlans('limit');break;
   case'planYear':S.planYear=t.dataset.v==='1';renderPlans();break;

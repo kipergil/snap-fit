@@ -204,6 +204,7 @@ export const aiCallsCollection: CollectionDefinition = {
     selectField("region", COUNTRIES, { defaultValue: "uk", nullable: false }),
     textField("day", { required: true, maxLength: 10, indexed: true, note: "Local date (YYYY-MM-DD) in the user's country." }),
     textField("model", { nullable: true, maxLength: 64 }),
+    booleanField("deep", false, "Deep scan (paid plans: higher effort)."),
     integerField("input_tokens", { defaultValue: null }),
     integerField("output_tokens", { defaultValue: null }),
     integerField("duration_ms", { defaultValue: null }),
