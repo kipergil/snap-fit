@@ -52,6 +52,7 @@ router.get(
       billing: billingMode() !== "off",
       billingMode: billingMode(),
       offers: billingOffers(),
+      trialDays: c.PLUS_TRIAL_DAYS,
       plans: planCatalog(c.limits, c.PASS_DAYS),
       itemCallsPerScan: c.ITEM_CALLS_PER_SCAN,
     });
@@ -278,10 +279,18 @@ router.post(
     // Test billing: approve straight away. Any plan, including back to free, so switching can be tried too.
     if (mode === "mock") {
       const { plan, interval } = mockCheckoutBody.parse(req.body);
+      const trial = plan !== "free" && plan !== "pass" && publicUser(user).trialAvailable;
       const updated =
         plan === "pass"
           ? await updateUser(user.id, { pass_until: extendPass(user.pass_until, config().PASS_DAYS) })
-          : await updateUser(user.id, mockSubscriptionFields(plan, user.id, new Date(), interval));
+          : await updateUser(user.id, {
+              ...mockSubscriptionFields(plan, user.id, new Date(), interval),
+              ...(trial && {
+                stripe_subscription_status: "trialing",
+                current_period_end: extendPass(null, config().PLUS_TRIAL_DAYS),
+                trial_used_at: new Date().toISOString(),
+              }),
+            });
       res.json({ mock: true, user: publicUser(updated) });
       return;
     }
@@ -327,7 +336,10 @@ router.post(
             client_reference_id: user.id,
             line_items: [{ price, quantity: 1 }],
             allow_promotion_codes: true,
-            subscription_data: { metadata: { snapsteal_user_id: user.id, plan, interval } },
+            subscription_data: {
+              metadata: { snapsteal_user_id: user.id, plan, interval },
+              ...(publicUser(user).trialAvailable && { trial_period_days: config().PLUS_TRIAL_DAYS }),
+            },
             success_url: `${base}/?checkout=success`,
             cancel_url: `${base}/?checkout=cancel`,
           });

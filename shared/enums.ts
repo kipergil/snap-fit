@@ -55,6 +55,10 @@ export const SHOP_TIERS = ["best", "less", "used"] as const;
  */
 export const INTENTS = ["event", "thrift", "resell", "browse"] as const;
 export type Intent = (typeof INTENTS)[number];
+/** Paywall A/B test: which offer leads when the user hasn't told us their intent. */
+export const PAYWALL_VARIANTS = ["pass", "plus"] as const;
+export type PaywallVariant = (typeof PAYWALL_VARIANTS)[number];
+
 /** Intents that put the pre-loved tier first. */
 export const PRELOVED_FIRST_INTENTS: readonly Intent[] = ["thrift", "resell"];
 
@@ -72,6 +76,8 @@ export const EVENT_TYPES = [
   "signin_prompt",
   "limit_hit",
   "intent_set",
+  "paywall_view",
+  "paywall_dismiss",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

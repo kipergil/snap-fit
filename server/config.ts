@@ -66,6 +66,8 @@ const envSchema = z.object({
   BASIC_SCANS_PER_DAY: int(DEFAULT_LIMITS.basic.scans),
   PREMIUM_SCANS_PER_HOUR: int(DEFAULT_LIMITS.premium.scans),
   PASS_SCANS_PER_DAY: int(DEFAULT_LIMITS.pass.scans),
+  // Plus free trial for a first subscription (0 turns it off).
+  PLUS_TRIAL_DAYS: z.coerce.number().int().min(0).max(30).default(3),
   PASS_DAYS: z.coerce.number().int().min(1).max(365).default(DEFAULT_PASS_DAYS),
   ITEM_CALLS_PER_SCAN: int(DEFAULT_ITEM_CALLS_PER_SCAN),
 });

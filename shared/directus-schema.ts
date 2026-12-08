@@ -5,6 +5,7 @@ import type {
   Department,
   EventType,
   Intent,
+  PaywallVariant,
   Plan,
   UserStatus,
 } from "./enums.js";
@@ -34,6 +35,7 @@ export interface SnapStealUserRow {
   current_period_end: string | null;
   pass_until: string | null;
   pass_session_id: string | null;
+  trial_used_at: string | null;
   intent: Intent | null;
   utm_source: string | null;
   utm_campaign: string | null;
@@ -130,6 +132,7 @@ export interface SnapStealEventRow {
   region: Country | null;
   intent: Intent | null;
   utm_source: string | null;
+  variant: PaywallVariant | null;
   date_created: string | null;
 }
 

@@ -100,8 +100,10 @@ async function syncSubscription(subscription: Stripe.Subscription, userIdHint: s
     },
     next,
   );
-  if (!Object.keys(changes).length) return;
+  const startsTrial = subscription.status === "trialing" && !user.trial_used_at;
+  if (!Object.keys(changes).length && !startsTrial) return;
   await updateUser(user.id, {
+    ...(startsTrial && { trial_used_at: new Date().toISOString() }),
     ...(changes.stripeSubscriptionId !== undefined && { stripe_subscription_id: changes.stripeSubscriptionId }),
     ...(changes.stripeSubscriptionStatus !== undefined && { stripe_subscription_status: changes.stripeSubscriptionStatus }),
     ...(changes.plan !== undefined && { plan: changes.plan }),

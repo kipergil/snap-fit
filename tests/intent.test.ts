@@ -12,6 +12,11 @@ describe("shopping intent", () => {
     expect(e).toMatchObject({ intent: "thrift", utmSource: "instagram" });
   });
 
+  it("events carry the paywall A/B variant", () => {
+    expect(eventInput.parse({ type: "paywall_view", variant: "plus" }).variant).toBe("plus");
+    expect(() => eventInput.parse({ type: "paywall_view", variant: "other" })).toThrow();
+  });
+
   it("rejects unknown intents and odd utm values", () => {
     expect(() => eventInput.parse({ type: "shop_click", intent: "stealing" })).toThrow();
     expect(() => eventInput.parse({ type: "shop_click", utmSource: "<script>" })).toThrow();

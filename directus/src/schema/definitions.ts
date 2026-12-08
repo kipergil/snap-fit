@@ -5,6 +5,7 @@ import {
   DEPARTMENTS,
   EVENT_TYPES,
   INTENTS,
+  PAYWALL_VARIANTS,
   ITEM_MATCH,
   ITEM_SOURCES,
   PLANS,
@@ -66,6 +67,7 @@ export const usersCollection: CollectionDefinition = {
     textField("stripe_subscription_status", { nullable: true, note: "active / past_due / canceled ... (plan is the real gate)." }),
     dateField("current_period_end", { note: "When the current paid period ends or renews." }),
     dateField("pass_until", { note: "When their 7-day Pass ends (one-off purchase; extends on repeat buys)." }),
+    dateField("trial_used_at", { note: "When they started their one Plus free trial." }),
     textField("pass_session_id", { nullable: true, maxLength: 128, note: "Last Stripe Checkout session that granted a Pass (stops double grants)." }),
     selectField("intent", INTENTS, { nullable: true, note: "What they're shopping for (asked after the first scan)." }),
     textField("utm_source", { nullable: true, maxLength: 64, note: "First-touch utm_source." }),
@@ -238,6 +240,7 @@ export const eventsCollection: CollectionDefinition = {
     selectField("region", COUNTRIES, { nullable: true }),
     selectField("intent", INTENTS, { nullable: true, note: "The user's shopping intent when this happened." }),
     textField("utm_source", { nullable: true, maxLength: 64, indexed: true, note: "First-touch utm_source." }),
+    selectField("variant", PAYWALL_VARIANTS, { nullable: true, note: "Paywall A/B variant this device is in." }),
     dateCreatedField({ indexed: true }),
   ],
   relationFields: [
