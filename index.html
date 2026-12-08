@@ -429,9 +429,12 @@ const Acct={cfg:null,clerk:null,user:null,quota:null,uid:null,
   if(this.user&&S.retry&&this.quota&&this.quota.remaining>0){const b=S.retry;closeSheet();startScan(b)}},
  async refresh(){try{const d=await api('/me?region='+S.region);this.user=d.user;this.quota=d.quota}catch(e){this.user=null}renderAcct()}
 };
-function loadClerk(pk){return new Promise((res,rej)=>{let host='';try{host=atob(pk.split('_')[2]).replace(/\$$/,'')}catch(e){}if(!/^[a-z0-9.-]+$/i.test(host))return rej(new Error('Bad Clerk key'));
- const s=document.createElement('script');s.src=`https://${host}/npm/@clerk/clerk-js@5/dist/clerk.browser.js`;s.async=true;s.crossOrigin='anonymous';s.setAttribute('data-clerk-publishable-key',pk);
- s.onload=()=>window.Clerk.load().then(res,rej);s.onerror=rej;document.head.appendChild(s)})}
+/* Clerk Core 3: clerk-js@6 plus @clerk/ui@1 (the prebuilt sign-in/profile screens), both served by the key's frontend API */
+function loadScript(src,attrs={}){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=true;s.crossOrigin='anonymous';for(const[k,v]of Object.entries(attrs))s.setAttribute(k,v);s.onload=res;s.onerror=()=>rej(new Error('Couldn\'t load '+src));document.head.appendChild(s)})}
+async function loadClerk(pk){let host='';try{host=atob(pk.split('_')[2]).replace(/\$$/,'')}catch(e){}if(!/^[a-z0-9.-]+$/i.test(host))throw new Error('Bad Clerk key');
+ const base=`https://${host}/npm`;
+ await Promise.all([loadScript(`${base}/@clerk/ui@1/dist/ui.browser.js`),window.Clerk?null:loadScript(`${base}/@clerk/clerk-js@6/dist/clerk.browser.js`,{'data-clerk-publishable-key':pk})]);
+ await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}})}
 async function importLocal(){const k='imported:'+Acct.user.id;if(ls.get(k,false))return;const sc=ls.get('scans',[]),sv=ls.get('saved',[]);
  for(const o of sc.slice().reverse())if(o&&o.id&&o.img)await Store.put('scans',o);
  for(const o of sv.slice().reverse())if(o&&o.id&&o.it)await Store.put('saved',o);
