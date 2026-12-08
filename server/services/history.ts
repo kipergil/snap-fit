@@ -1,4 +1,4 @@
-import { createItem, createItems, deleteItems, readItems, updateItem } from "@directus/sdk";
+import { aggregate, createItem, createItems, deleteItems, readItems, updateItem } from "@directus/sdk";
 import { z } from "zod";
 import { COUNTRIES } from "../../shared/enums.js";
 import type { SnapStealSavedItemRow, SnapStealScanItemRow, SnapStealScanRow } from "../../shared/directus-schema.js";
@@ -143,22 +143,41 @@ const SCAN_LIST_FIELDS = [
   "items.*",
 ] as const;
 
-export async function listScans(userId: string, limit = 24) {
-  const rows = await getServiceDirectusClient().request(
+const sinceFilter = (days: number | undefined) =>
+  days ? [{ date_created: { _gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString() } }] : [];
+
+/**
+ * Recent scans. With `sinceDays` (Free) older scans are kept but not returned;
+ * `hiddenCount` says how many, so the app can offer to unlock them.
+ */
+export async function listScans(userId: string, opts: { limit?: number; sinceDays?: number } = {}) {
+  const client = getServiceDirectusClient();
+  const rows = await client.request(
     readItems(SCANS, {
-      filter: { user: { _eq: userId } },
+      filter: { _and: [{ user: { _eq: userId } }, ...sinceFilter(opts.sinceDays)] } as never,
       sort: ["-date_created"],
-      limit,
+      limit: opts.limit ?? 24,
       fields: [...SCAN_LIST_FIELDS] as never,
     }),
   );
-  return (rows as SnapStealScanRow[]).map((r) => toClientScan(r, false));
+  let hiddenCount = 0;
+  if (opts.sinceDays) {
+    const cutoff = sinceFilter(opts.sinceDays)[0].date_created._gte;
+    const result = await client.request(
+      aggregate(SCANS, {
+        aggregate: { count: "*" },
+        query: { filter: { _and: [{ user: { _eq: userId } }, { date_created: { _lt: cutoff } }] } } as never,
+      }),
+    );
+    hiddenCount = Number((result as unknown as { count: string | number }[])[0]?.count ?? 0);
+  }
+  return { scans: (rows as SnapStealScanRow[]).map((r) => toClientScan(r, false)), hiddenCount };
 }
 
-export async function getScan(userId: string, clientId: string) {
+export async function getScan(userId: string, clientId: string, opts: { sinceDays?: number } = {}) {
   const rows = await getServiceDirectusClient().request(
     readItems(SCANS, {
-      filter: { _and: [{ user: { _eq: userId } }, { client_id: { _eq: clientId } }] },
+      filter: { _and: [{ user: { _eq: userId } }, { client_id: { _eq: clientId } }, ...sinceFilter(opts.sinceDays)] } as never,
       fields: ["*", "items.*"] as never,
       limit: 1,
     }),
@@ -294,13 +313,28 @@ async function resolveLinks(
   return { scan: scan.id, scan_item: scanItem };
 }
 
-export async function putSaved(userId: string, clientId: string, input: SavedInput) {
+/** Saves or updates a piece. `limit` (Free) caps how many pieces can be saved; updating one never counts. */
+export async function putSaved(userId: string, clientId: string, input: SavedInput, limit?: number) {
   const client = getServiceDirectusClient();
   const links = await resolveLinks(userId, input.scanId, input.itemId ?? input.it.id);
   const data = { region: input.region ?? null, crop: input.crop || null, item: input.it, ...links };
   const existing = await findSaved(userId, clientId);
   if (existing) await client.request(updateItem(SAVED, existing.id, data));
-  else await client.request(createItem(SAVED, { user: userId, client_id: clientId, ...data }));
+  else {
+    if (limit !== undefined) {
+      const result = await client.request(
+        aggregate(SAVED, { aggregate: { count: "*" }, query: { filter: { user: { _eq: userId } } } as never }),
+      );
+      const count = Number((result as unknown as { count: string | number }[])[0]?.count ?? 0);
+      if (count >= limit) {
+        throw new HttpError(402, `Free keeps up to ${limit} saved pieces. Remove one, or upgrade for unlimited.`, {
+          needs: "upgrade",
+          perk: "saved",
+        });
+      }
+    }
+    await client.request(createItem(SAVED, { user: userId, client_id: clientId, ...data }));
+  }
   return { id: clientId };
 }
 

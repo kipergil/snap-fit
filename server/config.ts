@@ -2,6 +2,9 @@ import { z } from "zod";
 import type { Plan } from "../shared/enums.js";
 import {
   DEFAULT_GUEST_IP_DAILY_LIMIT,
+  DEFAULT_FREE_HISTORY_DAYS,
+  DEFAULT_FREE_SAVED_LIMIT,
+  DEFAULT_ITEM_CALLS_FREE,
   DEFAULT_ITEM_CALLS_PER_SCAN,
   DEFAULT_LIMITS,
   DEFAULT_PASS_DAYS,
@@ -53,6 +56,10 @@ const envSchema = z.object({
   SNAPFIT_MODEL: z.string().default("claude-sonnet-5-5"),
   SNAPFIT_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("low"),
   SNAPFIT_MAX_TOKENS: int(8000),
+  // Deep scan for Pass / Plus / Premium: more effort (which uses more of the token budget) and optionally another model.
+  SNAPFIT_EFFORT_PAID: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
+  SNAPFIT_MAX_TOKENS_PAID: int(12000),
+  SNAPFIT_DEEP_MODEL: optional,
 
   // App
   APP_BASE_URL: z.string().url().default("https://www.snapsteal.xyz"),
@@ -70,6 +77,9 @@ const envSchema = z.object({
   PLUS_TRIAL_DAYS: z.coerce.number().int().min(0).max(30).default(3),
   PASS_DAYS: z.coerce.number().int().min(1).max(365).default(DEFAULT_PASS_DAYS),
   ITEM_CALLS_PER_SCAN: int(DEFAULT_ITEM_CALLS_PER_SCAN),
+  ITEM_CALLS_FREE: int(DEFAULT_ITEM_CALLS_FREE),
+  FREE_HISTORY_DAYS: int(DEFAULT_FREE_HISTORY_DAYS),
+  FREE_SAVED_LIMIT: int(DEFAULT_FREE_SAVED_LIMIT),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

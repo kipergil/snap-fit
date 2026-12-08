@@ -51,6 +51,16 @@ export const DEFAULT_PASS_DAYS = 7;
 
 /** Extra "add a missed item" AI calls allowed per photo; these don't use the plan quota. */
 export const DEFAULT_ITEM_CALLS_PER_SCAN = 3;
+export const DEFAULT_ITEM_CALLS_FREE = 1;
+
+/** Free keeps this many days of history (older scans are kept but hidden) and this many saved pieces. */
+export const DEFAULT_FREE_HISTORY_DAYS = 7;
+export const DEFAULT_FREE_SAVED_LIMIT = 20;
+
+/** Pass, Plus and Premium get the paid perks: deep scan, more "add item", full history, unlimited saved. */
+export function isPaidPlan(plan: Plan | "guest"): boolean {
+  return plan === "pass" || plan === "basic" || plan === "premium";
+}
 
 /** Guests are also capped per IP per day, so clearing browser storage doesn't reset them. */
 export const DEFAULT_GUEST_IP_DAILY_LIMIT = 10;
@@ -65,7 +75,7 @@ export function planCatalog(
       id: "free",
       name: "Free",
       price: null,
-      perks: ["Saved looks and history on every device", "All shops and price filters"],
+      perks: ["All shops and price filters", "History for 7 days and 20 saved pieces, on every device"],
       ...limits.free,
     },
     {
@@ -74,7 +84,11 @@ export function planCatalog(
       price: { uk: "£1.99", tr: "₺69" },
       once: true,
       days: passDays,
-      perks: ["One payment. No subscription. Ends by itself", "Made for an event, a holiday or a big shop"],
+      perks: [
+        "One payment. No subscription. Ends by itself",
+        "Deep scan: finer brand, fabric and cut detail",
+        "Made for an event, a holiday or a big shop",
+      ],
       ...limits.pass,
     },
     {
@@ -83,7 +97,11 @@ export function planCatalog(
       price: { uk: "£3.99/mo", tr: "₺129/ay" },
       priceYear: { uk: "£29.99/yr", tr: "₺999/yıl" },
       yearSaving: "Save 37%",
-      perks: ["Everything in Free", "More scans every day, all year round"],
+      perks: [
+        "More scans every day, all year round",
+        "Deep scan: finer brand, fabric and cut detail",
+        "Full history and unlimited saved pieces",
+      ],
       ...limits.basic,
     },
     {

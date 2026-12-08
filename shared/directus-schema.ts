@@ -106,6 +106,7 @@ export interface SnapStealAiCallRow {
   guest_ip: string | null;
   kind: AiCallKind;
   status: AiCallStatus;
+  deep: boolean | null;
   plan: Plan | "guest";
   region: Country;
   day: string;

@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { BILLING_INTERVALS, CHECKOUT_PLANS, COUNTRIES, INTENTS, type Country } from "../shared/enums.js";
-import { extendPass, planCatalog } from "../shared/plans.js";
+import { effectivePlan, extendPass, isPaidPlan, planCatalog } from "../shared/plans.js";
 import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
 import { getCurrentUser, requireCurrentUser } from "./clerkAuth.js";
 import { config } from "./config.js";
@@ -56,9 +56,21 @@ router.get(
       trialDays: c.PLUS_TRIAL_DAYS,
       plans: planCatalog(c.limits, c.PASS_DAYS),
       itemCallsPerScan: c.ITEM_CALLS_PER_SCAN,
+      perks: {
+        itemCallsFree: c.ITEM_CALLS_FREE,
+        itemCallsPaid: c.ITEM_CALLS_PER_SCAN,
+        historyDays: c.FREE_HISTORY_DAYS,
+        savedLimit: c.FREE_SAVED_LIMIT,
+      },
     });
   }),
 );
+
+/** Free's history window and saved-piece cap; null on paid plans (or before limits are switched on). */
+function freeLimits(user: User): { historyDays: number; savedLimit: number } | null {
+  if (!accountsOn() || isPaidPlan(effectivePlan(user))) return null;
+  return { historyDays: config().FREE_HISTORY_DAYS, savedLimit: config().FREE_SAVED_LIMIT };
+}
 
 /* ---------- account / profile ---------- */
 
@@ -160,7 +172,7 @@ router.post(
     const caller = await callerFor(req);
     const reservation = await reserveCall(caller, { kind: body.kind, region: body.region, scanClientId: body.scanId ?? null });
     try {
-      const result = await analyseImage(prompt, image);
+      const result = await analyseImage(prompt, image, { deep: reservation.deep });
       await settleCall(reservation, {
         status: resultStatus(body.kind, result.text),
         model: result.model,
@@ -168,7 +180,7 @@ router.post(
         outputTokens: result.outputTokens,
       });
       const quota = accountsOn() ? await getQuota(caller, caller.user?.country ?? body.region) : null;
-      res.json({ result: parseModelJson(result.text) ?? {}, quota });
+      res.json({ result: parseModelJson(result.text) ?? {}, quota, deep: reservation.deep });
     } catch (error) {
       await settleCall(reservation, { status: "failed", error: error instanceof Error ? error.message : String(error) }).catch(
         () => undefined,
@@ -184,7 +196,7 @@ router.get(
   "/scans",
   route(async (req, res) => {
     const user = await requireCurrentUser(req);
-    res.json({ scans: await listScans(user.id) });
+    res.json(await listScans(user.id, { sinceDays: freeLimits(user)?.historyDays }));
   }),
 );
 
@@ -192,7 +204,7 @@ router.get(
   "/scans/:clientId",
   route(async (req, res) => {
     const user = await requireCurrentUser(req);
-    res.json({ scan: await getScan(user.id, req.params.clientId) });
+    res.json({ scan: await getScan(user.id, req.params.clientId, { sinceDays: freeLimits(user)?.historyDays }) });
   }),
 );
 
@@ -236,7 +248,7 @@ router.put(
   "/saved/:clientId",
   route(async (req, res) => {
     const user = await requireCurrentUser(req);
-    res.json(await putSaved(user.id, req.params.clientId, savedInput.parse(req.body)));
+    res.json(await putSaved(user.id, req.params.clientId, savedInput.parse(req.body), freeLimits(user)?.savedLimit));
   }),
 );
 

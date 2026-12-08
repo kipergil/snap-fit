@@ -1,7 +1,7 @@
 import { aggregate, createItem, readItems, updateItem, updateItems } from "@directus/sdk";
 import { COUNTED_AI_CALL_STATUS, TIMEZONES, type AiCallKind, type AiCallStatus, type Country } from "../../shared/enums.js";
 import type { SnapStealAiCallRow } from "../../shared/directus-schema.js";
-import { effectivePlan } from "../../shared/plans.js";
+import { effectivePlan, isPaidPlan } from "../../shared/plans.js";
 import { computeQuota, nextStep, windowStart, type Quota } from "../../shared/quota.js";
 import { localDay } from "../../shared/time.js";
 import { config } from "../config.js";
@@ -77,6 +77,13 @@ async function guestIpUsedToday(ip: string, now: Date, timeZone: string): Promis
 export interface Reservation {
   id: string;
   startedAt: number;
+  /** Deep scan: paid plans get a higher-effort analysis. */
+  deep: boolean;
+}
+
+/** "Add item" calls allowed per photo for a plan. */
+export function itemCallsFor(plan: Parameters<typeof isPaidPlan>[0]): number {
+  return isPaidPlan(plan) ? config().ITEM_CALLS_PER_SCAN : config().ITEM_CALLS_FREE;
 }
 
 /**
@@ -118,8 +125,13 @@ export async function reserveCall(
     const items = await countCalls({
       _and: [owner, counted, { kind: { _eq: "item" } }, { scan_client_id: { _eq: input.scanClientId } }],
     });
-    if (items >= config().ITEM_CALLS_PER_SCAN) {
-      throw new HttpError(429, `You can add up to ${config().ITEM_CALLS_PER_SCAN} items by hand per photo.`);
+    const allowed = itemCallsFor(plan);
+    if (items >= allowed) {
+      throw new HttpError(
+        isPaidPlan(plan) ? 429 : 402,
+        `You can add ${allowed === 1 ? "1 item" : `up to ${allowed} items`} by hand per photo${isPaidPlan(plan) ? "" : " on Free"}.`,
+        isPaidPlan(plan) ? undefined : { needs: "upgrade", perk: "items" },
+      );
     }
   }
 
@@ -132,11 +144,12 @@ export async function reserveCall(
       kind: input.kind,
       status: "pending",
       plan,
+      deep: isPaidPlan(plan),
       region: input.region,
       day: localDay(now, timeZone),
     }),
   );
-  return { id: (row as SnapStealAiCallRow).id, startedAt: Date.now() };
+  return { id: (row as SnapStealAiCallRow).id, startedAt: Date.now(), deep: isPaidPlan(plan) };
 }
 
 export async function settleCall(
