@@ -105,6 +105,11 @@ main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px)}
 .drawbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;font-size:14px}
 .drawbar .btn{background:var(--bg);color:var(--ink)}.drawbar .btn.acc{background:var(--acc);color:var(--accink)}
 .head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.vsub{margin:-4px 0 16px;font-size:14px;color:var(--mute);max-width:60ch}
+.ctry{position:relative}.cmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:220px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+.cmenu button{display:flex;width:100%;align-items:center;gap:10px;justify-content:space-between;border:0;background:none;color:var(--ink);font:inherit;padding:10px 12px;border-radius:10px;cursor:pointer;text-align:left}
+.cmenu button:hover,.cmenu button:focus-visible{background:var(--panel)}.cmenu small{color:var(--mute)}
+.cmenu p{margin:4px 12px 6px;font-size:12px;color:var(--mute)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
 .chip{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -182,7 +187,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .av img{width:100%;height:100%;object-fit:cover}
 .usage{font-size:13px;color:var(--mute)}.usage.low{color:var(--acc);font-weight:600}
 #prefsBtn span{overflow:hidden;text-overflow:ellipsis}
-@media(max-width:420px){#prefsBtn{padding:0 10px}#prefsBtn span{display:none}.acct .usage b{display:none}}
+@media(max-width:420px){#prefsBtn,#ctryBtn{padding:0 10px}#prefsBtn span{display:none}.acct .usage b{display:none}}
 .meter{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin:14px 0 6px}
 .meter i{display:block;height:100%;background:var(--acc);border-radius:4px}
 .acctrow{display:flex;align-items:center;gap:12px}.acctrow .av{width:48px;height:48px;font-size:18px}
@@ -237,8 +242,10 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
     <button class="tab" data-view="scan">Scan</button>
     <button class="tab" data-view="saved">Saved <b id="savedN" hidden></b></button>
     <button class="tab" data-view="history">History</button>
+    <button class="tab" data-view="plan" hidden>Plan</button>
     <button class="tab" data-view="settings">Settings</button>
   </nav>
+  <div class="ctry"><button class="pill" id="ctryBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="ctryMenu"></button><div class="cmenu" id="ctryMenu" role="menu" aria-label="Shopping country" hidden></div></div>
   <button class="pill" id="prefsBtn" aria-label="Shopping settings"></button>
   <button class="pill acct" id="acctBtn" hidden></button>
 </header>
@@ -306,17 +313,25 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 
   <section id="v-saved" hidden>
     <div class="head"><h1>Saved pieces</h1></div>
+    <p class="vsub">Pieces you've hearted, with their shop links. Group them into lists for an occasion.</p>
     <div id="savedList"></div>
   </section>
 
   <section id="v-settings" hidden>
     <div class="head"><h1>Settings</h1></div>
+    <p class="vsub">Your country, who you're shopping for, price range and shops. Changes apply to your next search.</p>
     <div id="setBody" class="setwrap"></div>
+  </section>
+
+  <section id="v-plan" hidden>
+    <div class="head"><h1>Your plan</h1></div>
+    <p class="vsub">Your account, plan and scans left, plus what you've used this month.</p>
+    <div id="planBody" class="setwrap"></div>
   </section>
 
   <section id="v-history" hidden>
     <div class="head"><h1>Recent scans</h1><button class="btn sm ghost" data-act="clearHist" id="clearHist" hidden>Clear history</button></div>
-    <p class="small mute" style="margin:-4px 0 16px">Faces are pixelated before a scan is saved.</p>
+    <p class="vsub">Photos you've scanned, newest first. Faces are pixelated before a scan is saved.</p>
     <div id="histList"></div>
   </section>
 </main>
@@ -325,6 +340,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
   <button class="tab" data-view="scan"><span id="ic-b1"></span>Scan</button>
   <button class="tab" data-view="saved"><span id="ic-b2"></span>Saved</button>
   <button class="tab" data-view="history"><span id="ic-b3"></span>History</button>
+  <button class="tab" data-view="plan" hidden><span id="ic-b5"></span>Plan</button>
   <button class="tab" data-view="settings"><span id="ic-b4"></span>Settings</button>
 </nav>
 
@@ -348,9 +364,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const enc=encodeURIComponent;
 const uid=()=>Math.random().toString(36).slice(2,10);
 
-const ICON={search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M4 20h16"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',plus:'<path d="M12 5v14M5 12h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
+const ICON={search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M4 20h16"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',plus:'<path d="M12 5v14M5 12h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5S9.6 5.8 12 3.5z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'};
 const ico=(n,s=20,f)=>`<svg class="i${f?' fill':''}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
-[['ic-cam','cam'],['ic-up','up'],['ic-plus','plus',18],['ic-cam2','cam',18],['ic-copy','copy',18],['ic-b1','scan',22],['ic-b2','heart',22],['ic-b3','clock',22],['ic-b4','sliders',22]].forEach(([id,n,s])=>$('#'+id).outerHTML=ico(n,s||20));
+[['ic-cam','cam'],['ic-up','up'],['ic-plus','plus',18],['ic-cam2','cam',18],['ic-copy','copy',18],['ic-b1','scan',22],['ic-b2','heart',22],['ic-b3','clock',22],['ic-b4','sliders',22],['ic-b5','user',22]].forEach(([id,n,s])=>$('#'+id).outerHTML=ico(n,s||20));
 
 /* ---------- countries & shops ---------- */
 const P={google:(a,b)=>`&tbs=mr:1,price:1${a?',ppr_min:'+a:''}${b?',ppr_max:'+b:''}`,amazon:(a,b)=>`&rh=p_36:${a?a*100:''}-${b?b*100:''}`,ebay:(a,b)=>(a?'&_udlo='+a:'')+(b?'&_udhi='+b:''),vinted:(a,b)=>(a?'&price_from='+a:'')+(b?'&price_to='+b:''),trendyol:(a,b)=>`&prc=${a||0}-${b||999999}`};
@@ -510,7 +526,7 @@ function renderAcct(){const b=$('#acctBtn');if(!b)return;const u=Acct.user,q=Acc
   const left=q?`<span class="usage${q.remaining<=1?' low':''}">${esc(q.remaining)}<b> left</b></span>`:'';
   b.className='pill acct'+(u?'':' out');b.innerHTML=u?`${left}<span class="av">${avatar(u)}</span>`:`${left}${Acct.clerk?'<span>Sign in</span>':''}`;
   b.setAttribute('aria-label',[u?'Your account':Acct.clerk?'Sign in':'Scans',quotaText(q)].filter(Boolean).join(', '))}
- if(S.view==='settings'&&!document.activeElement?.matches?.('#shopQ'))renderSettings()}
+ renderPlanTabs();if(S.view==='plan')renderPlan();if(S.view==='settings'&&!document.activeElement?.matches?.('#shopQ'))renderSettings()}
 /* The account's intent wins; otherwise this device's answer and first-touch source are copied up once. */
 async function syncIntent(){const u=Acct.user;if(!u)return;const body={},utm=ls.get('utm',null);
  if(u.intent){S.intent=u.intent;ls.set('intent',u.intent)}else if(intentOn())body.intent=intentOn();
@@ -613,7 +629,7 @@ function countShopClick(id){const m=monthKey(),st=ls.get('stats',{});const c=st.
 function localStats(){const m=monthKey(),st=ls.get('stats',{}),cur=st.month===m?st:{clicks:0,shops:{}},top=Object.entries(cur.shops||{}).sort((a,b)=>b[1]-a[1])[0];
  return{scans:S.scans.filter(x=>monthKey(x.t)===m).length,shopSearches:cur.clicks||0,saved:S.saved.filter(x=>monthKey(x.t)===m).length,topShop:top?top[0]:null}}
 async function loadStats(){if(!(Store.api&&Acct.user)||S.statsBusy||(S.statsAt&&Date.now()-S.statsAt<60000))return;S.statsBusy=true;
- try{const d=await api('/me/stats');S.stats=d.stats;S.statsAt=Date.now();if(S.view==='settings')renderSettings()}catch(e){}S.statsBusy=false}
+ try{const d=await api('/me/stats');S.stats=d.stats;S.statsAt=Date.now();if(S.view==='plan')renderPlan();else if(S.view==='settings')renderSettings()}catch(e){}S.statsBusy=false}
 function statsCard(){const st=Store.api&&Acct.user?S.stats:localStats();if(Store.api&&Acct.user)loadStats();
  if(!st||!(st.scans||st.shopSearches||st.saved))return'';const shop=st.topShop&&reg().shops.find(x=>x.id===st.topShop);
  const box=(n,l)=>`<div><b>${esc(n)}</b><span>${esc(l)}</span></div>`;
@@ -695,8 +711,9 @@ async function identifyDraft(){const b=S.draft;if(!b||!AI||!AIimg){toast('Photo 
  S.busy=false;S.draft=null;renderScan();if(S.sel>-1)openDetail('scan',S.items[S.sel].id)}
 
 /* ---------- rendering ---------- */
-function go(v){S.view=v;['scan','saved','history','settings'].forEach(n=>$('#v-'+n).hidden=n!==v);$$('.tab').forEach(t=>t.toggleAttribute('aria-current',false));$$(`.tab[data-view="${v}"]`).forEach(t=>t.setAttribute('aria-current','page'));if(v==='scan')renderScan();if(v==='saved')renderSaved();if(v==='history')renderHistory();if(v==='settings')renderSettings();window.scrollTo(0,0)}
-function renderPrefsBtn(){const r=reg();$('#prefsBtn').innerHTML=`${ico('sliders',18)}<span>${esc(r.short)} · ${esc(rangeText()==='Any price'?r.cur:rangeText())}${S.dept?' · '+(S.dept==='women'?'Women':'Men'):''}</span>`;const n=S.saved.length;$('#savedN').hidden=!n;$('#savedN').textContent=n}
+function go(v){if(v==='plan'&&!planOn())v='settings';closeCtry();S.view=v;['scan','saved','history','plan','settings'].forEach(n=>$('#v-'+n).hidden=n!==v);$$('.tab').forEach(t=>t.toggleAttribute('aria-current',false));$$(`.tab[data-view="${v}"]`).forEach(t=>t.setAttribute('aria-current','page'));if(v==='scan')renderScan();if(v==='saved')renderSaved();if(v==='history')renderHistory();if(v==='settings')renderSettings();if(v==='plan')renderPlan();window.scrollTo(0,0)}
+function renderPrefsBtn(){const r=reg();$('#prefsBtn').innerHTML=`${ico('sliders',18)}<span>${esc(rangeText())}${S.dept?' · '+(S.dept==='women'?'Women':'Men'):''}</span>`;
+ $('#ctryBtn').innerHTML=`${ico('globe',18)}<span>${esc(r.short)}</span>`;$('#ctryBtn').setAttribute('aria-label',`Shopping country: ${r.label}. Change`);const n=S.saved.length;$('#savedN').hidden=!n;$('#savedN').textContent=n}
 function savedFor(it){return S.saved.find(s=>s.src===it.id)}
 function visibleItems(){return S.items.map((it,i)=>({it,i})).filter(({it})=>S.filter==='all'||it.category===S.filter)}
 function renderScan(){
@@ -810,7 +827,7 @@ async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.regi
 function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.toLowerCase();
  const seg=(act,cur,opts)=>`<div class="seg" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${cur===v}">${esc(l)}</button>`).join('')}</div>`;
  const pct=v=>v/r.cap*100;
- $('#setBody').innerHTML=`${acctCard()}${statsCard()}
+ $('#setBody').innerHTML=`${planOn()?'':statsCard()}
  <div class="setcard"><h2>Country</h2><p class="small mute">Sets the shops, currency and the language of search terms.</p>${seg('setRegion',S.region,Object.entries(R).map(([k,v])=>[k,v.label+' '+v.cur]))}</div>
  <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}
   <p class="lab" style="margin-top:16px">What brings you here</p><p class="small mute" style="margin:0 0 10px">Thrifting and reselling put pre-loved shops first.</p><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="What brings you here">${INTENTS.map(([v,e,l])=>`<button data-act="intent" data-v="${v}" aria-pressed="${intentOn()===v}"><span aria-hidden="true">${e}</span> ${esc(l)}</button>`).join('')}</div></div>
@@ -824,6 +841,14 @@ function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.
   ${GROUPS.map(([gk,gl])=>{const list=r.shops.filter(s=>s.grp===gk&&(!f||s.n.toLowerCase().includes(f)||s.host.includes(f)));if(!list.length)return'';return `<p class="lab" style="margin-top:16px">${esc(gl)}</p><div class="shoplist">${list.map(s=>`<label class="shoprow"><span class="lg">${esc(s.n[0])}</span><span class="nm">${esc(s.n)}<small>${esc(s.host)}${s.u.startsWith('site:')?' · via Google':''}${s.price?' · price filter':''}${s.tiers.includes('less')&&s.grp!=='used'?' · in “For less”':''}</small></span><input type="checkbox" role="switch" class="sw" data-shop="${esc(s.id)}"${on.has(s.id)?' checked':''}></label>`).join('')}</div>`}).join('')||'<p class="mute">No shops match.</p>'}
  </div>
  <p class="small mute">${Store.db||Store.api?'Your settings, saved pieces and scans are private to you and follow you across devices.':'Settings, saved pieces and scans are kept in this browser only.'}</p>`}
+/* ---------- Plan view: account, plan and usage (app settings stay in Settings) ---------- */
+const planOn=()=>!!Acct.cfg;
+function renderPlan(){const el=$('#planBody');if(!el)return;el.innerHTML=`${acctCard()||`<div class="setcard"><h2>Plan</h2><p class="small mute">Plans aren't available here yet. Every scan is free for now.</p></div>`}${statsCard()}`}
+function renderPlanTabs(){$$('.tab[data-view="plan"]').forEach(t=>t.hidden=!planOn())}
+function setRegion(v){if(!R[v]||v===S.region){closeCtry();return}S.region=v;S.shopFilter='';savePrefs();closeCtry();renderPrefsBtn();renderScan();if(S.view==='settings')renderSettings();if(S.detail)renderDetail();toast(`Shopping in ${R[v].label} (${R[v].cur})`)}
+function openCtry(){const m=$('#ctryMenu');m.innerHTML=`<p>Shops, currency and search language</p>${Object.entries(R).map(([k,v])=>`<button role="menuitemradio" aria-checked="${S.region===k}" data-act="pickRegion" data-v="${k}"><span>${esc(v.label)} <small>${esc(v.cur)}</small></span>${S.region===k?ico('check',18):''}</button>`).join('')}`;
+ m.hidden=false;$('#ctryBtn').setAttribute('aria-expanded','true');const cur=m.querySelector('[aria-checked="true"]')||m.querySelector('button');cur&&cur.focus()}
+function closeCtry(){const m=$('#ctryMenu');if(!m||m.hidden)return;m.hidden=true;$('#ctryBtn').setAttribute('aria-expanded','false')}
 function setShops(ids){S.shops[S.region]=[...ids];savePrefs();renderSettings();if(S.detail)renderDetail()}
 
 /* ---------- desktop camera: phones use the native camera via <input capture>, desktops ignore capture and show a file picker ---------- */
@@ -882,7 +907,8 @@ document.addEventListener('click',async e=>{
   case'tog':{const it=detailItem();if(!it)break;const k=t.dataset.k;if(k==='kw')it.on.kw[+t.dataset.n]=!it.on.kw[+t.dataset.n];else it.on[k]=!it.on[k];it.custom=null;renderDetail();break}
   case'tier':S.tier=t.dataset.t;renderDetail();break;
   case'toSettings':closeSheet();go('settings');break;
-  case'setRegion':S.region=t.dataset.v;S.shopFilter='';savePrefs();renderSettings();renderScan();break;
+  case'setRegion':setRegion(t.dataset.v);break;
+  case'pickRegion':setRegion(t.dataset.v);$('#ctryBtn').focus();break;
   case'setDept':S.dept=t.dataset.v;savePrefs();renderSettings();break;
   case'intent':setIntent(t.dataset.v);break;
   case'resetPrice':S.price[S.region]=[0,reg().cap];savePrefs();renderSettings();break;
@@ -914,7 +940,13 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}});
 $('#scrim').addEventListener('click',closeSheet);
 $('#prefsBtn').addEventListener('click',()=>{closeSheet();go('settings')});
-$('#acctBtn').addEventListener('click',()=>{if(!Acct.user&&Acct.clerk)signIn();else{closeSheet();go('settings')}});
+$('#acctBtn').addEventListener('click',()=>{if(!Acct.user&&Acct.clerk)signIn();else{closeSheet();go('plan')}});
+$('#ctryBtn').addEventListener('click',e=>{e.stopPropagation();$('#ctryMenu').hidden?openCtry():closeCtry()});
+document.addEventListener('click',e=>{if(!e.target.closest('.ctry'))closeCtry()});
+$('#ctryMenu').addEventListener('keydown',e=>{const b=[...$$('#ctryMenu button')],i=b.indexOf(document.activeElement);
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[(i+(e.key==='ArrowDown'?1:b.length-1))%b.length].focus()}
+ if(e.key==='Escape'){e.stopPropagation();closeCtry();$('#ctryBtn').focus()}
+ if(e.key==='Tab')closeCtry()});
 document.addEventListener('click',e=>{const a=e.target.closest('a.prod');if(!a||!Acct.cfg)return;const it=detailItem(),d=S.detail||{};
  track('product_click',{shop:'p:'+a.dataset.prod,tier:S.tier,...(d.src==='saved'?{savedId:d.id}:{scanId:S.scanId,itemId:it&&it.id})})});
 document.addEventListener('click',e=>{const a=e.target.closest('a.shop');if(!a||!Acct.cfg)return;const it=detailItem(),d=S.detail||{};
