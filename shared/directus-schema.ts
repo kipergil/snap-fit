@@ -78,6 +78,7 @@ export interface SnapStealScanItemRow {
   match: string | null;
   details: string | null;
   keywords: string[] | null;
+  tr: { noun?: string | null; colour?: string | null; material?: string | null; fit?: string | null; keywords?: string[] | null } | null;
   box: number[] | null;
   pt: number[] | null;
   lang: string | null;
