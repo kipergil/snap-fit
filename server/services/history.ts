@@ -42,6 +42,8 @@ export const itemInput = z.object({
   // Turkish search words (noun, colour, material, fit, keywords) next to the English top-level ones.
   tr: z
     .object({
+      name: shortText(),
+      details: shortText(),
       noun: shortText(),
       colour: shortText(),
       material: shortText(),

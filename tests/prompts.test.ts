@@ -5,11 +5,11 @@ describe("prompts", () => {
   it("asks for English and Turkish search words in every country", () => {
     for (const region of ["uk", "tr"] as const) {
       const p = scanPrompt(region, "women");
-      expect(p).toContain('"tr":{"noun"');
+      expect(p).toContain('"tr":{"name":"","noun"');
       expect(p).toContain("Turkish shops");
       expect(p).toContain("loanwords");
       expect(p).toContain("women's clothing");
-      expect(itemPrompt(region, "")).toContain('"tr":{"noun"');
+      expect(itemPrompt(region, "")).toContain('"tr":{"name":"","noun"');
     }
   });
 

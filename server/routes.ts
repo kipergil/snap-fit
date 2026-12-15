@@ -345,7 +345,10 @@ router.post(
 const checkoutBody = z.object({
   plan: z.enum(CHECKOUT_PLANS),
   interval: z.enum(BILLING_INTERVALS).default("month"),
+  lang: z.enum(["en", "tr"]).optional(),
 });
+// Stripe's hosted pages follow the app's UI language.
+const stripeLocale = (lang?: string) => (lang === "tr" ? ("tr" as const) : ("en-GB" as const));
 const mockCheckoutBody = z.object({
   plan: z.enum(["free", ...CHECKOUT_PLANS] as const),
   interval: z.enum(BILLING_INTERVALS).default("month"),
@@ -380,7 +383,7 @@ router.post(
     }
 
     const stripe = getStripe()!;
-    const { plan, interval } = checkoutBody.parse(req.body);
+    const { plan, interval, lang } = checkoutBody.parse(req.body);
 
     const price = plan === "pass" ? passPriceFor(user.country) : priceFor(plan, user.country, interval);
     if (!price) throw new HttpError(503, "That plan isn't available yet.");
@@ -410,6 +413,7 @@ router.post(
             client_reference_id: user.id,
             line_items: [{ price, quantity: 1 }],
             allow_promotion_codes: true,
+            locale: stripeLocale(lang),
             metadata: { snapsteal_user_id: user.id, kind: "pass" },
             success_url: `${base}/?checkout=success&kind=pass`,
             cancel_url: `${base}/?checkout=cancel`,
@@ -420,6 +424,7 @@ router.post(
             client_reference_id: user.id,
             line_items: [{ price, quantity: 1 }],
             allow_promotion_codes: true,
+            locale: stripeLocale(lang),
             subscription_data: {
               metadata: { snapsteal_user_id: user.id, plan, interval },
               ...(publicUser(user).trialAvailable && { trial_period_days: config().PLUS_TRIAL_DAYS }),
@@ -440,6 +445,7 @@ router.post(
     if (!user.stripe_customer_id) throw new HttpError(400, "You don't have a plan to manage yet.");
     const session = await stripe.billingPortal.sessions.create({
       customer: user.stripe_customer_id,
+      locale: stripeLocale(typeof req.body?.lang === "string" ? req.body.lang : undefined),
       return_url: `${config().APP_BASE_URL.replace(/\/$/, "")}/?billing=return`,
     });
     res.json({ url: session.url });
