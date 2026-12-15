@@ -134,6 +134,7 @@ export const scanItemsCollection: CollectionDefinition = {
     jsonField("box", { note: "[x, y, w, h] as fractions of the photo." }),
     jsonField("pt", { note: "Tag position [x, y], optional." }),
     textField("lang", { nullable: true, maxLength: 32 }),
+    jsonField("tr", { note: "Turkish search words: {noun, colour, material, fit, keywords}." }),
     selectField("source", ITEM_SOURCES, { defaultValue: "ai", nullable: true }),
     dateCreatedField(),
   ],

@@ -39,6 +39,16 @@ export const itemInput = z.object({
   box: box.nullish(),
   pt: z.array(frac).length(2).nullish(),
   lang: shortText(40),
+  // Turkish search words (noun, colour, material, fit, keywords) next to the English top-level ones.
+  tr: z
+    .object({
+      noun: shortText(),
+      colour: shortText(),
+      material: shortText(),
+      fit: shortText(),
+      keywords: z.array(z.string().max(80)).max(5).nullish(),
+    })
+    .nullish(),
   source: z.enum(["ai", "drawn", "sample"]).nullish(),
 });
 export type ItemInput = z.infer<typeof itemInput>;
@@ -85,6 +95,7 @@ function toClientItem(row: SnapStealScanItemRow) {
     box: row.box,
     pt: row.pt,
     lang: row.lang,
+    tr: row.tr ?? null,
   };
 }
 
@@ -208,6 +219,7 @@ function itemRow(scanId: string, userId: string, item: ItemInput, position: numb
     box: item.box ?? null,
     pt: item.pt ?? null,
     lang: item.lang ?? null,
+    tr: item.tr ?? null,
     source: item.source ?? "ai",
   };
 }

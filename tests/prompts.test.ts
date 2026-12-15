@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
+import { itemPrompt, parseModelJson, resultStatus, scanPrompt } from "../shared/prompts.js";
 
 describe("prompts", () => {
-  it("writes search words in Turkish for Türkiye", () => {
-    expect(scanPrompt("tr", "women")).toContain("Turkish");
-    expect(scanPrompt("tr", "women")).toContain("women's clothing");
-    expect(scanPrompt("uk", "")).not.toContain("Turkish");
+  it("asks for English and Turkish search words in every country", () => {
+    for (const region of ["uk", "tr"] as const) {
+      const p = scanPrompt(region, "women");
+      expect(p).toContain('"tr":{"noun"');
+      expect(p).toContain("Turkish shops");
+      expect(p).toContain("loanwords");
+      expect(p).toContain("women's clothing");
+      expect(itemPrompt(region, "")).toContain('"tr":{"noun"');
+    }
   });
 
   it("parses JSON wrapped in prose", () => {
