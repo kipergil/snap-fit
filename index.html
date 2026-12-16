@@ -230,7 +230,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .pwphoto img{width:100%;max-height:260px;object-fit:cover;opacity:.85}
 .pwwait{position:absolute;left:12px;bottom:12px;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;box-shadow:0 1px 6px #0003}
 .pwact{display:grid;gap:10px;margin-top:16px}.pwact .btn{width:100%}
-.pwnote{margin:10px 0 0}.pwlinks{justify-content:center;margin-top:14px;gap:8px}
+.pwnote{margin:10px 0 0}.freenow{margin:12px 0 4px;border:1px solid var(--line,rgba(0,0,0,.08))}.freenow b{display:block;margin-bottom:2px}.plan .pr s{color:var(--mute);font-size:16px}.pwlinks{justify-content:center;margin-top:14px;gap:8px}
 .seg.mini{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:2px 0 6px}.seg.mini button{min-height:34px;font-size:13px}
 .note .chip{margin-top:8px}
 </style>
@@ -510,7 +510,9 @@ const TR_UI={
  'See plans':'Planları gör','Sign in or create account':'Giriş yap ya da hesap oluştur','Scans used':'Kullanılan taramalar','No scans left':'Tarama hakkın kalmadı','Hourly limit reached':'Saatlik sınıra ulaşıldı',
  'Your scans reset at midnight.':'Taramaların gece yarısı yenilenir.','Sign in for free scans every day.':'Her gün ücretsiz tarama için giriş yap.',
  'Upgrade':'Yükselt','Change plan':'Planı değiştir','Manage billing':'Ödemeleri yönet','Edit profile':'Profili düzenle','Sign out':'Çıkış yap','Delete my SnapSteal data':'SnapSteal verilerimi sil','Signed out':'Çıkış yapıldı',
- 'Payment due':'Ödeme bekleniyor','Test':'Test','Keep going with Plus':'Plus ile devam et','Plans aren\'t available here yet. Every scan is free for now.':'Planlar burada henüz yok. Şimdilik her tarama ücretsiz.',
+ 'Payment due':'Ödeme bekleniyor','Test':'Test','Free for now':'Şimdilik ücretsiz','🎉 Free for now':'🎉 Şimdilik ücretsiz',
+ 'Every plan is free for now while we test payments. Pick any plan and it switches straight away; no card needed and nothing is charged.':'Ödemeleri test ederken tüm planlar şimdilik ücretsiz. İstediğin planı seç, hemen geçerli olur; kart gerekmez ve hiçbir ücret alınmaz.',
+ 'Prices shown are what plans will cost once payments start. You\'ll be told before anything is ever charged.':'Gösterilen fiyatlar, ödemeler başladığında planların ücretidir. Herhangi bir ücret alınmadan önce sana haber verilir.','Keep going with Plus':'Plus ile devam et','Plans aren\'t available here yet. Every scan is free for now.':'Planlar burada henüz yok. Şimdilik her tarama ücretsiz.',
  'Your SnapSteal this month':'Bu ay SnapSteal’in','outfit scanned':'kombin tarandı','outfits scanned':'kombin tarandı','shop checked':'mağazaya bakıldı','shops checked':'mağazaya bakıldı','piece saved':'parça kaydedildi','pieces saved':'parça kaydedildi','Most visited:':'En çok ziyaret edilen:',
  'Delete your SnapSteal scans, saved pieces and plan? Any subscription is cancelled. Your sign-in stays; remove it in Edit profile.':'SnapSteal taramaların, kayıtlı parçaların ve planın silinsin mi? Varsa aboneliğin iptal edilir. Giriş hesabın kalır; onu Profili düzenle’den kaldırabilirsin.',
  'Your SnapSteal data is deleted':'SnapSteal verilerin silindi','Couldn\'t delete your data':'Verilerin silinemedi',
@@ -580,10 +582,10 @@ const TR_RX=[
  [/^Free keeps up to (\d+) saved pieces\. Remove one, or upgrade for unlimited\.$/,'Ücretsiz planda en fazla $1 parça kaydedebilirsin. Birini kaldır ya da sınırsız için yükselt.'],
  [/^(\d+) scans? a day for (\d+) days$/,'$2 gün boyunca günde $1 tarama'],[/^(\d+) scans? a day$/,'Günde $1 tarama'],[/^(\d+) scans? an hour$/,'Saatte $1 tarama'],[/^(\d+) scans? in total$/,'Toplam $1 tarama'],
  [/^(\d+) days? left$/,'$1 gün kaldı'],[/^Save (\d+)%$/,'%$1 tasarruf'],[/^(\d+)%$/,'%$1'],[/^Add (\d+) more days$/,'$1 gün daha ekle'],[/^Get (\d+) days$/,'$1 gün al'],
- [/^Try (.+) free for (\d+) days$/,(m,p,d)=>`${TRN(p)} planını ${d} gün ücretsiz dene`],[/^Get (.+)$/,(m,p)=>`${TRN(p)} al`],[/^Switch to (.+)$/,(m,p)=>`${TRN(p)} planına geç`],
+ [/^Try ([^·]+) free for (\d+) days$/,(m,p,d)=>`${TRN(p)} planını ${d} gün ücretsiz dene`],[/^Get ([^·]+)$/,(m,p)=>`${TRN(p)} al`],[/^Switch to ([^·]+)$/,(m,p)=>`${TRN(p)} planına geç`],
  [/^Free for (\d+) days, then (.+)\. Cancel any time\.$/,'$1 gün ücretsiz, sonra $2. İstediğin zaman iptal edebilirsin.'],
  [/^The Pass is one payment of (.+) for (\d+) days, with no subscription\.$/,'Pass, $2 gün için tek seferlik $1 ödemedir; abonelik yok.'],
- [/^Your Pass runs until (.+) \(test, no payment\)\.$/,'Pass’in $1 tarihine kadar geçerli (test, ödeme yok).'],[/^Your Pass runs until (.+)\.$/,'Pass’in $1 tarihine kadar geçerli.'],
+ [/^Your Pass runs until (.+) \(free for now\)\.$/,'Pass’in $1 tarihine kadar geçerli (şimdilik ücretsiz).'],[/^You're on (.+) \(free for now\)\.$/,(m,p)=>`Artık ${TRN(p)} planındasın (şimdilik ücretsiz).`],[/^([^·]+) Free$/,(m,a)=>`${a} Ücretsiz`],[/^Your Pass runs until (.+) \(test, no payment\)\.$/,'Pass’in $1 tarihine kadar geçerli (test, ödeme yok).'],[/^Your Pass runs until (.+)\.$/,'Pass’in $1 tarihine kadar geçerli.'],
  [/^Your free (.+) trial has started \(test\)\.$/,(m,p)=>`Ücretsiz ${TRN(p)} denemen başladı (test).`],[/^You're on (.+) \(test, no payment\)\.$/,(m,p)=>`Artık ${TRN(p)} planındasın (test, ödeme yok).`],[/^You're on (.+)\.$/,(m,p)=>`Artık ${TRN(p)} planındasın.`],
  [/^(\d+) older scans?$/,'$1 eski tarama'],[/^Free keeps (\d+) days\. Unlock them with Pass or Plus$/,'Ücretsiz plan $1 gün saklar. Pass ya da Plus ile hepsini aç'],
  [/^(free trial|active|paid) until (.+)$/,(m,s,d)=>`${({'free trial':'ücretsiz deneme','active':'etkin','paid':'ödendi'})[s]}, bitiş: ${d}`],[/^then (.+)$/,(m,p)=>`sonra ${TRN(p)}`],
@@ -712,6 +714,10 @@ async function setIntent(v){const was=tierOrder()[0];S.intent=v;ls.set('intent',
  renderScan();if(S.view==='settings')renderSettings()}
 async function signIn(){closeSheet();if(!Acct.clerk){toast('Sign-in isn\'t available yet');return}track('signin_prompt');await stashPending();Acct.clerk.openSignIn({})}
 const mockBilling=()=>!!(Acct.cfg&&Acct.cfg.billingMode==='mock');
+/* While billing is mocked every plan is free: same flows, prices shown struck through, no payment taken. */
+const FREE_NOTE='Every plan is free for now while we test payments. Pick any plan and it switches straight away; no card needed and nothing is charged.';
+const freeBanner=()=>mockBilling()?`<div class="note freenow" role="note"><b>🎉 Free for now</b> ${FREE_NOTE}</div>`:'';
+const cost=(p,yr)=>mockBilling()?'Free for now':priceOf(p,yr);
 function openPlans(reason){closeSheet();S.panel='plans';S.planReason=reason||'';track('plans_view');$('#scrim').hidden=false;$('#sheet').hidden=false;renderPlans();$('#sheet').scrollTop=0}
 /* Out-of-scans paywall: their photo, one lead offer (by intent, else the A/B variant), the other as a second choice. */
 const isPaidUser=()=>!!(Acct.user&&['pass','basic','premium'].includes(Acct.user.activePlan||Acct.user.plan));
@@ -722,19 +728,20 @@ function retryUrl(){if(!S.retry)return'';if(S.retryUrlFor!==S.retry){if(S.retryU
 function renderPaywall(){const el=$('#sheet'),u=Acct.user,q=Acct.quota,cfg=Acct.cfg||{},off=cfg.offers||{},plan=id=>(cfg.plans||[]).find(p=>p.id===id);
  const pass=plan('pass'),plus=plan('basic'),img=retryUrl(),trial=!!(u&&u.trialAvailable&&cfg.trialDays&&u.plan==='free');
  const used=!q?'You\'ve used your scans for now.':q.window==='total'?`You've used your ${q.limit} guest scans.`:`You've used ${q.window==='day'?'today\'s':'this hour\'s'} ${q.limit} ${esc(planName(q.plan))} scans.`;
- const passBtn=(cls,label)=>pass&&(off.pass||mockBilling())?`<button class="btn${cls}" data-act="checkout" data-plan="pass">${esc(label||`Unlock this week · ${priceOf(pass)}`)}</button>`:'';
- const plusBtn=(cls)=>plus&&u&&u.plan==='free'?`<button class="btn${cls}" data-act="checkout" data-plan="basic" data-interval="month">${esc(trial?`Try ${plus.name} free for ${cfg.trialDays} days`:`Get ${plus.name} · ${priceOf(plus)}`)}</button>`:'';
+ const passBtn=(cls,label)=>pass&&(off.pass||mockBilling())?`<button class="btn${cls}" data-act="checkout" data-plan="pass">${esc(label||`Unlock this week · ${cost(pass)}`)}</button>`:'';
+ const plusBtn=(cls)=>plus&&u&&u.plan==='free'?`<button class="btn${cls}" data-act="checkout" data-plan="basic" data-interval="month">${esc(trial&&!mockBilling()?`Try ${plus.name} free for ${cfg.trialDays} days`:`Get ${plus.name} · ${cost(plus)}`)}</button>`:'';
  let main='',fine='';
  if(!u)main=Acct.clerk?`<button class="btn acc" data-act="signin">Sign in free · ${esc(plan('free')?plan('free').scans:3)} scans a day</button><p class="small mute pwnote">Your photo stays here and scans as soon as you're in.</p>`:'';
  else if(!cfg.billing)main='<p class="mute">Upgrades are coming soon.</p>';
- else if(leadOffer()==='plus'&&plusBtn('')){main=plusBtn(' acc')+passBtn(' ghost',`Or unlock this week · ${priceOf(pass)}`)}
+ else if(leadOffer()==='plus'&&plusBtn('')){main=plusBtn(' acc')+passBtn(' ghost',`Or unlock this week · ${cost(pass)}`)}
  else main=(passBtn(' acc')||plusBtn(' acc'))+(passBtn('')?plusBtn(' ghost'):'');
- if(u&&trial&&main.includes('data-plan="basic"'))fine=`Free for ${cfg.trialDays} days, then ${priceOf(plus)}. Cancel any time.`;
- if(u&&main.includes('data-plan="pass"'))fine=(fine?fine+' ':'')+`The Pass is one payment of ${priceOf(pass)} for ${pass.days} days, with no subscription.`;
+ if(mockBilling())fine='';
+ else if(u&&trial&&main.includes('data-plan="basic"'))fine=`Free for ${cfg.trialDays} days, then ${priceOf(plus)}. Cancel any time.`;
+ else if(u&&main.includes('data-plan="pass"'))fine=(fine?fine+' ':'')+`The Pass is one payment of ${priceOf(pass)} for ${pass.days} days, with no subscription.`;
  el.innerHTML=`<div class="shead"><span class="small mute">Keep scanning</span><button class="iconbtn" data-act="paywallClose" aria-label="Close">${ico('x',22)}</button></div>
  ${img?`<div class="pwphoto"><img src="${img}" alt="Your photo, waiting to be scanned"><span class="pwwait">⏳ Ready to scan</span></div>`:''}
  ${S.pwReason==='deep'?'<h2 style="margin-top:14px">Get a deep scan</h2><p class="mute" style="margin-top:4px">Pass and Plus look closer: finer brand, fabric and cut detail, so searches find nearer matches. We\'ll rescan this photo as soon as you\'re in.</p>':`<h2 style="margin-top:14px">Your scan is ready to go</h2><p class="mute" style="margin-top:4px">${used} ${esc(resetText(q))}</p>`}
- <div class="pwact">${main}</div>${fine?`<p class="small mute pwnote">${fine}</p>`:''}
+ ${u&&cfg.billing?freeBanner():''}<div class="pwact">${main}</div>${fine?`<p class="small mute pwnote">${fine}</p>`:''}
  <div class="row pwlinks"><button class="chip" data-act="plansLimit">See all plans</button><button class="chip" data-act="paywallClose">Not now</button></div>`}
 const passLeft=u=>u&&u.passUntil?Math.max(0,Math.ceil((new Date(u.passUntil)-Date.now())/864e5)):0;
 const priceOf=(p,yr)=>{const v=yr&&p.priceYear?p.priceYear:p.price;return v?v[S.region]||v.uk:'Free'};
@@ -748,26 +755,26 @@ function renderPlans(){const el=$('#sheet'),u=Acct.user,sub=u?u.plan:'guest',cur
   if(p.id==='pass'&&left)extra=`<span class="badge">${left} day${left===1?'':'s'} left</span>`;
   if(p.id==='basic'&&off.year)extra=`<div class="seg mini" role="group" aria-label="Billing"><button data-act="planYear" data-v="0" aria-pressed="${!yr}">Monthly</button><button data-act="planYear" data-v="1" aria-pressed="${yr}">Yearly · ${esc(p.yearSaving||'save')}</button></div>`;
   if(!u)cta=Acct.clerk?`<button class="btn sm${hot}" data-act="signin">${p.id==='free'?'Sign in free':p.id==='pass'?'Sign in to get the Pass':'Sign in to upgrade'}</button>`:'';
-  else if(p.id==='pass')cta=cfg.billing?buy(p,left?`Add ${p.days} more days · ${priceOf(p)}`:`Get ${p.days} days · ${priceOf(p)}`,hot):'';
+  else if(p.id==='pass')cta=cfg.billing?buy(p,left?`Add ${p.days} more days · ${cost(p)}`:`Get ${p.days} days · ${cost(p)}`,hot):'';
   else if(p.id===sub)cta='<span class="badge">Your plan</span>';
   else if(p.id==='free')cta=live?(u.hasBilling?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''):buy(p,'Switch to Free',' ghost');
   else if(sub!=='free'&&live)cta='<button class="btn sm ghost" data-act="portal">Switch in Manage billing</button>';
-  else cta=cfg.billing?buy(p,`${sub==='free'?'Get':'Switch to'} ${p.name}${p.id==='basic'?` · ${priceOf(p,yr)}`:''}`,hot):'<span class="small mute">Coming soon</span>';
-  return`<div class="plan${p.id===cur?' cur':''}${hot?' hot':''}"><div class="row"><h3>${esc(p.name)}</h3><span class="pr">${esc(priceOf(p,p.id==='basic'&&yr))}${p.once?'<small> once</small>':''}</span></div><b>${esc(lim(p))}</b><ul>${p.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${extra}${cta}</div>`};
+  else cta=cfg.billing?buy(p,`${sub==='free'?'Get':'Switch to'} ${p.name}${p.id==='basic'?` · ${cost(p,yr)}`:''}`,hot):'<span class="small mute">Coming soon</span>';
+  return`<div class="plan${p.id===cur?' cur':''}${hot?' hot':''}"><div class="row"><h3>${esc(p.name)}</h3><span class="pr">${mockBilling()&&p.price?`<s>${esc(priceOf(p,p.id==='basic'&&yr))}</s> Free`:esc(priceOf(p,p.id==='basic'&&yr))}${p.once&&!mockBilling()?'<small> once</small>':''}</span></div><b>${esc(lim(p))}</b><ul>${p.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${extra}${cta}</div>`};
  const rank=p=>p.id===lead?0:p.id==='free'?2:1,order=plans.slice().sort((a,b)=>rank(a)-rank(b));
- el.innerHTML=`<div class="shead"><span class="small mute">SnapSteal plans</span><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></div>${head}
+ el.innerHTML=`<div class="shead"><span class="small mute">SnapSteal plans</span><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></div>${head}${freeBanner()}
  <div class="plans">${order.map(card).join('')}</div>
- <p class="small mute" style="margin-top:12px">${mockBilling()?'<span class="badge">Test mode</span> Plans switch straight away and no payment is taken.':'The Pass is a one-off payment. Plus renews monthly or yearly; cancel any time in Manage billing.'}</p>`}
+ <p class="small mute" style="margin-top:12px">${mockBilling()?'Prices shown are what plans will cost once payments start. You\'ll be told before anything is ever charged.':'The Pass is a one-off payment. Plus renews monthly or yearly; cancel any time in Manage billing.'}</p>`}
 function acctCard(){if(!Acct.cfg||(!Acct.on()&&!Acct.quota))return'';const u=Acct.user,q=Acct.quota;
  const meter=q?`<div class="meter" role="progressbar" aria-label="Scans used" aria-valuemin="0" aria-valuemax="${q.limit}" aria-valuenow="${q.used}"><i style="width:${q.limit?Math.min(100,q.used/q.limit*100):100}%"></i></div><p class="small mute" style="margin:0">${esc(quotaText(q))} · ${esc(q.used)} of ${esc(q.limit)} used${q.window!=='total'?' · '+esc(resetText(q)):''}</p>`:'';
- if(!u)return`<div class="setcard"><h2>Account</h2><p class="small mute">You're scanning as a guest.${Acct.on()?' Sign in for free scans every day, with your saved pieces and history on every device.':''}</p>${meter}<div class="btnrow">${Acct.clerk?'<button class="btn sm acc" data-act="signin">Sign in or create account</button>':''}${Acct.on()?'<button class="btn sm ghost" data-act="plans">See plans</button>':''}</div></div>`;
+ if(!u)return`<div class="setcard"><h2>Account</h2><p class="small mute">You're scanning as a guest.${Acct.on()?' Sign in for free scans every day, with your saved pieces and history on every device.':''}</p>${meter}<div class="btnrow">${Acct.clerk?'<button class="btn sm acc" data-act="signin">Sign in or create account</button>':''}${Acct.on()?'<button class="btn sm ghost" data-act="plans">See plans</button>':''}</div>${Acct.on()?freeBanner():''}</div>`;
  return`<div class="setcard"><div class="acctrow"><span class="av">${avatar(u)}</span><div><h2 style="margin:0">${esc(u.fullName||u.email||'Your account')}</h2><p class="small mute" style="margin:0">${esc(u.fullName?u.email||'':'')}</p></div></div>
- ${passLeft(u)?`<p style="margin:16px 0 0"><b>${esc(planName('pass'))}</b> <span class="small mute">· ${passLeft(u)} day${passLeft(u)===1?'':'s'} left${u.plan!=='free'?' · then '+esc(planName(u.plan)):''}</span>${u.testPlan||mockBilling()?' <span class="badge">Test</span>':''}</p>${passLeft(u)<=1&&u.plan==='free'&&Acct.cfg.billing?'<div class="btnrow"><button class="btn sm acc" data-act="checkout" data-plan="basic" data-interval="month">Keep going with Plus · '+esc(priceOf((Acct.cfg.plans||[]).find(p=>p.id==='basic')||{price:null}))+'/mo</button></div>':''}`:''}
- <p style="margin:${passLeft(u)?'6px':'16px'} 0 0"><b>${esc(planName(u.plan))} plan</b>${u.testPlan?' <span class="badge">Test</span>':''}${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· ${u.subscriptionStatus==='trialing'?'free trial':u.testPlan?'active':'paid'} until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString(LOC()))}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
- <div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Change plan</button>'}${u.hasBilling&&!mockBilling()?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
+ ${passLeft(u)?`<p style="margin:16px 0 0"><b>${esc(planName('pass'))}</b> <span class="small mute">· ${passLeft(u)} day${passLeft(u)===1?'':'s'} left${u.plan!=='free'?' · then '+esc(planName(u.plan)):''}</span>${u.testPlan||mockBilling()?' <span class="badge">Free for now</span>':''}</p>${passLeft(u)<=1&&u.plan==='free'&&Acct.cfg.billing?'<div class="btnrow"><button class="btn sm acc" data-act="checkout" data-plan="basic" data-interval="month">Keep going with Plus · '+esc(mockBilling()?'Free for now':priceOf((Acct.cfg.plans||[]).find(p=>p.id==='basic')||{price:null})+'/mo')+'</button></div>':''}`:''}
+ <p style="margin:${passLeft(u)?'6px':'16px'} 0 0"><b>${esc(planName(u.plan))} plan</b>${u.testPlan?' <span class="badge">Free for now</span>':''}${u.plan!=='free'&&u.currentPeriodEnd?` <span class="small mute">· ${u.subscriptionStatus==='trialing'&&!u.testPlan?'free trial':u.testPlan?'active':'paid'} until ${esc(new Date(u.currentPeriodEnd).toLocaleDateString(LOC()))}</span>`:''}${u.subscriptionStatus==='past_due'?' <span class="badge hot">Payment due</span>':''}</p>${meter}
+ ${freeBanner()}<div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Change plan</button>'}${u.hasBilling&&!mockBilling()?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
  <div class="btnrow"><button class="chip" data-act="delAcct">Delete my SnapSteal data</button></div></div>`}
 async function checkout(plan,interval){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan,interval:interval||'month',lang:UIL}});
-  if(d.mock){Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(plan==='pass'?`Your Pass runs until ${new Date(d.user.passUntil).toLocaleDateString(LOC())} (test, no payment).`:d.user.subscriptionStatus==='trialing'?`Your free ${planName(d.user.plan)} trial has started (test).`:`You're on ${planName(d.user.plan)} (test, no payment).`);await resumePending();return}
+  if(d.mock){Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(plan==='pass'?`Your Pass runs until ${new Date(d.user.passUntil).toLocaleDateString(LOC())} (free for now).`:`You're on ${planName(d.user.plan)} (free for now).`);await resumePending();return}
   location.href=d.url}catch(e){if(e.needs==='portal')return portal();toast(e.message||'Couldn\'t start checkout')}}
 async function portal(){try{const d=await api('/billing/portal',{method:'POST',body:{lang:UIL}});location.href=d.url}catch(e){toast(e.message||'Couldn\'t open billing')}}
 async function stashPending(){if(!S.retry)return;try{const u=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(S.retry)});sessionStorage.setItem('snapfit:pending',u)}catch(e){}}
