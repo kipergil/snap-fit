@@ -7,6 +7,12 @@
 <script defer src="https://cloud.umami.is/script.js" data-website-id="505cc26e-b012-45bf-bf4e-2be8851439f3" data-domains="www.snapsteal.xyz"></script>
 <script defer src="https://kipergil.github.io/feedback/feedback.js?v=1" data-endpoint="https://directus-kips-u25134.vm.elestio.app" data-app="SnapSteal" data-position="left"></script>
 <meta name="description" content="See it. Snap it. Steal the look. Snap any outfit and SnapSteal tags every piece, with the closest match, cheaper lookalikes and pre-loved finds at UK and Turkish shops.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121014" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="SnapSteal">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -230,7 +236,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
 .pwphoto img{width:100%;max-height:260px;object-fit:cover;opacity:.85}
 .pwwait{position:absolute;left:12px;bottom:12px;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;box-shadow:0 1px 6px #0003}
 .pwact{display:grid;gap:10px;margin-top:16px}.pwact .btn{width:100%}
-.pwnote{margin:10px 0 0}.freenow{margin:12px 0 4px;border:1px solid var(--line,rgba(0,0,0,.08))}.freenow b{display:block;margin-bottom:2px}.plan .pr s{color:var(--mute);font-size:16px}.pwlinks{justify-content:center;margin-top:14px;gap:8px}
+.installhint{margin-top:12px;white-space:normal;text-align:left;line-height:1.35;padding:8px 12px}.steps{margin:12px 0 0;padding-left:20px}.steps li{margin:6px 0}.pwnote{margin:10px 0 0}.freenow{margin:12px 0 4px;border:1px solid var(--line,rgba(0,0,0,.08))}.freenow b{display:block;margin-bottom:2px}.plan .pr s{color:var(--mute);font-size:16px}.pwlinks{justify-content:center;margin-top:14px;gap:8px}
 .seg.mini{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:2px 0 6px}.seg.mini button{min-height:34px;font-size:13px}
 .note .chip{margin-top:8px}
 </style>
@@ -263,6 +269,7 @@ input[type=text],select{font:16px Inter,sans-serif;min-height:46px;border-radius
             <button class="btn ghost" data-act="demo" type="button">Try a sample outfit</button>
           </div>
           <p class="small" style="margin:14px 0 0">Works with photos, screenshots and saved images. Drag one in, or paste with Ctrl/⌘+V.</p>
+          <button class="chip installhint" data-act="install" type="button" hidden>📲 Share outfits straight from Instagram, TikTok or Pinterest · Add SnapSteal to your phone</button>
         </div>
         <div class="figwrap">
           <div class="fig"><img id="heroImg" alt="Illustration of a woman in a camel trench coat, cream knit top, wide-leg jeans and white trainers, with each piece tagged by number"><div id="heroTags" aria-hidden="true"></div></div>
@@ -543,6 +550,18 @@ const TR_UI={
  'Camel trench coat':'Camel trençkot',
  'One payment. No subscription. Ends by itself':'Tek ödeme. Abonelik yok. Kendiliğinden biter','Made for an event, a holiday or a big shop':'Bir etkinlik, tatil ya da büyük alışveriş için',
  'More scans every day, all year round':'Yıl boyu her gün daha fazla tarama',
+ // share and install
+ '📲 Share outfits straight from Instagram, TikTok or Pinterest · Add SnapSteal to your phone':'📲 Kombinleri Instagram, TikTok ya da Pinterest’ten doğrudan paylaş · SnapSteal’i telefonuna ekle',
+ 'Couldn\'t receive that photo. Try sharing it again.':'Fotoğraf alınamadı. Tekrar paylaşmayı dene.','Shared to SnapSteal':'SnapSteal’e paylaşıldı',
+ 'That was a link, not a photo':'Bu bir bağlantıydı, fotoğraf değil',
+ 'Apps like Instagram, TikTok and Pinterest don\'t hand over the picture itself. A screenshot works just as well:':'Instagram, TikTok ve Pinterest gibi uygulamalar fotoğrafın kendisini paylaşmaz. Ekran görüntüsü de aynı işi görür:',
+ 'Open the post and take a screenshot.':'Gönderiyi aç ve ekran görüntüsü al.','Share the screenshot to SnapSteal, or upload it here.':'Ekran görüntüsünü SnapSteal’e paylaş ya da buraya yükle.',
+ 'Upload a screenshot':'Ekran görüntüsü yükle','Add SnapSteal to your phone':'SnapSteal’i telefonuna ekle','Add SnapSteal to your Home Screen':'SnapSteal’i Ana Ekranına ekle',
+ 'Tap the Share button in Safari\'s toolbar.':'Safari araç çubuğundaki Paylaş düğmesine dokun.','Choose “Add to Home Screen”, then Add.':'“Ana Ekrana Ekle”yi seç, sonra Ekle’ye dokun.',
+ 'On iPhone, apps can\'t receive shared photos from other apps yet. Take a screenshot of the outfit, then open SnapSteal and tap Upload.':'iPhone’da uygulamalar henüz başka uygulamalardan paylaşılan fotoğrafları alamıyor. Kombinin ekran görüntüsünü al, sonra SnapSteal’i açıp Yükle’ye dokun.',
+ 'Done':'Tamam','Get the app':'Uygulamayı edin','Add SnapSteal to your Home Screen for one-tap scanning.':'Tek dokunuşla taramak için SnapSteal’i Ana Ekranına ekle.',
+ 'Install SnapSteal, then share outfit photos and screenshots to it straight from Instagram, TikTok, Pinterest or your gallery.':'SnapSteal’i yükle, sonra kombin fotoğraflarını ve ekran görüntülerini Instagram, TikTok, Pinterest ya da galerinden doğrudan ona paylaş.',
+ 'Install SnapSteal as an app on this computer.':'SnapSteal’i bu bilgisayara uygulama olarak yükle.','Install SnapSteal':'SnapSteal’i yükle','Show me how':'Nasıl yapılır?',
  // camera
  'Allow camera access in your browser to take a photo.':'Fotoğraf çekmek için tarayıcında kameraya izin ver.','Switch camera':'Kamerayı değiştir','Upload instead':'Yerine fotoğraf yükle',
  'Camera access is blocked. Allow it from the camera icon in the address bar, or upload a photo.':'Kamera erişimi engelli. Adres çubuğundaki kamera simgesinden izin ver ya da fotoğraf yükle.',
@@ -587,7 +606,7 @@ const TR_RX=[
  [/^The Pass is one payment of (.+) for (\d+) days, with no subscription\.$/,'Pass, $2 gün için tek seferlik $1 ödemedir; abonelik yok.'],
  [/^Your Pass runs until (.+) \(free for now\)\.$/,'Pass’in $1 tarihine kadar geçerli (şimdilik ücretsiz).'],[/^You're on (.+) \(free for now\)\.$/,(m,p)=>`Artık ${TRN(p)} planındasın (şimdilik ücretsiz).`],[/^([^·]+) Free$/,(m,a)=>`${a} Ücretsiz`],[/^Your Pass runs until (.+) \(test, no payment\)\.$/,'Pass’in $1 tarihine kadar geçerli (test, ödeme yok).'],[/^Your Pass runs until (.+)\.$/,'Pass’in $1 tarihine kadar geçerli.'],
  [/^Your free (.+) trial has started \(test\)\.$/,(m,p)=>`Ücretsiz ${TRN(p)} denemen başladı (test).`],[/^You're on (.+) \(test, no payment\)\.$/,(m,p)=>`Artık ${TRN(p)} planındasın (test, ödeme yok).`],[/^You're on (.+)\.$/,(m,p)=>`Artık ${TRN(p)} planındasın.`],
- [/^(\d+) older scans?$/,'$1 eski tarama'],[/^Free keeps (\d+) days\. Unlock them with Pass or Plus$/,'Ücretsiz plan $1 gün saklar. Pass ya da Plus ile hepsini aç'],
+ [/^(.+) shared a link, not the photo$/,(m,a)=>`${a} fotoğrafı değil, bir bağlantı paylaştı`],[/^(\d+) older scans?$/,'$1 eski tarama'],[/^Free keeps (\d+) days\. Unlock them with Pass or Plus$/,'Ücretsiz plan $1 gün saklar. Pass ya da Plus ile hepsini aç'],
  [/^(free trial|active|paid) until (.+)$/,(m,s,d)=>`${({'free trial':'ücretsiz deneme','active':'etkin','paid':'ödendi'})[s]}, bitiş: ${d}`],[/^then (.+)$/,(m,p)=>`sonra ${TRN(p)}`],
  [/^(.+) plan$/,(m,p)=>TR_UI[p]?`${TR_UI[p]} plan`:null],[/^(Free|Plus|Premium|7-day Pass|Guest)$/,(m,p)=>TRN(p)],
 ];
@@ -1019,7 +1038,7 @@ async function savePrefs(){renderPrefsBtn();await Store.savePrefs({region:S.regi
 function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.toLowerCase();
  const seg=(act,cur,opts)=>`<div class="seg" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${cur===v}">${esc(l)}</button>`).join('')}</div>`;
  const pct=v=>v/r.cap*100;
- $('#setBody').innerHTML=`${planOn()?'':statsCard()}
+ $('#setBody').innerHTML=`${installCard()}${planOn()?'':statsCard()}
  <div class="setcard"><h2>Country</h2><p class="small mute">Sets the shops, currency and the language of search terms.</p>${seg('setRegion',S.region,Object.entries(R).map(([k,v])=>[k,v.label+' '+v.cur]))}
   <p class="lab" style="margin-top:16px">Language</p><p class="small mute" style="margin:0 0 10px">Auto follows your country.</p>${seg('setUILang',uiPref(),[['auto','Auto'],['en','English'],['tr','Türkçe']])}</div>
  <div class="setcard"><h2>Shopping for</h2>${seg('setDept',S.dept,[['','Anyone'],['women','Women'],['men','Men']])}
@@ -1116,6 +1135,7 @@ document.addEventListener('click',async e=>{
   case'checkout':checkout(t.dataset.plan,t.dataset.interval);break;
   case'paywall':openPaywall();break;
   case'deepScan':deepScan();break;
+  case'install':installApp();break;
   case'paywallClose':track('paywall_dismiss');closeSheet();renderScan();break;
   case'plansLimit':openPlans('limit');break;
   case'planYear':S.planYear=t.dataset.v==='1';renderPlans();break;
@@ -1165,6 +1185,39 @@ fr.addEventListener('pointerdown',e=>{if(!S.drawing)return;e.preventDefault();st
 fr.addEventListener('pointermove',e=>{if(!S.drawing||!start)return;const p=pt(e);S.draft=[Math.min(start[0],p[0]),Math.min(start[1],p[1]),Math.abs(p[0]-start[0]),Math.abs(p[1]-start[1])];const d=$('#draft'),b=S.draft;d.hidden=false;d.style.cssText=`left:${b[0]*100}%;top:${b[1]*100}%;width:${b[2]*100}%;height:${b[3]*100}%`});
 fr.addEventListener('pointerup',()=>{if(!S.drawing)return;start=null;if(S.draft&&(S.draft[2]<0.03||S.draft[3]<0.03))S.draft=null;$('#drawMsg').textContent=S.draft?'Happy with the box? Find it, or drag again.':'Drag a box around the missed item.';renderScan()});
 
+/* ---------- share to SnapSteal (installed app) and install prompt ----------
+   The manifest's share_target posts to /share-target; sw.js keeps the photo in Cache Storage and opens /?share=image.
+   Instagram, TikTok and Pinterest usually share a link (no photo), so /?share=link explains the screenshot route. */
+const App={evt:null,
+ standalone:()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+ ios:()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+ phone:()=>matchMedia('(pointer: coarse)').matches,
+ can(){return !!(AI&&AI.hosted)&&!this.standalone()&&(!!this.evt||(this.ios()&&this.phone()))},
+ hint(){$$('.installhint').forEach(b=>b.hidden=!this.can()||!this.phone())}};
+async function takeShare(){const p=new URLSearchParams(location.search),k=p.get('share');if(!k)return;
+ p.delete('share');const host=p.get('from')||'';p.delete('from');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash);
+ if(k==='image'){try{const c=await caches.open('snapsteal-share'),res=await c.match('/shared-image');if(!res)throw new Error('none');const b=await res.blob();await c.delete('/shared-image');
+   track('share_import');startScan(new File([b],'shared.'+((b.type.split('/')[1]||'jpg').replace('jpeg','jpg')),{type:b.type||'image/jpeg'}))}catch(e){toast('Couldn\'t receive that photo. Try sharing it again.')}return}
+ if(k==='link'){track('share_link',{shop:host?'from:'+host.slice(0,60):null});openShareHelp(host);return}
+ toast('Couldn\'t receive that photo. Try sharing it again.')}
+function openShareHelp(host){closeSheet();S.panel='share';$('#scrim').hidden=false;$('#sheet').hidden=false;
+ const app=/instagram/.test(host)?'Instagram':/tiktok/.test(host)?'TikTok':/pin(terest|\.it)/.test(host)?'Pinterest':'';
+ $('#sheet').innerHTML=`<div class="shead"><span class="small mute">Shared to SnapSteal</span><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></div>
+ <h2 style="margin-top:6px">${app?esc(app)+' shared a link, not the photo':'That was a link, not a photo'}</h2>
+ <p class="mute">Apps like Instagram, TikTok and Pinterest don't hand over the picture itself. A screenshot works just as well:</p>
+ <ol class="steps"><li>Open the post and take a screenshot.</li><li>Share the screenshot to SnapSteal, or upload it here.</li></ol>
+ <div class="pwact"><label class="btn acc" for="fileIn">Upload a screenshot</label></div>
+ <div class="row pwlinks"><button class="chip" data-act="close">Not now</button></div>`}
+async function installApp(){if(App.evt){const e=App.evt;App.evt=null;track('install_prompt');e.prompt();try{await e.userChoice}catch(x){}App.hint();if(S.view==='settings')renderSettings();return}
+ closeSheet();S.panel='install';$('#scrim').hidden=false;$('#sheet').hidden=false;
+ $('#sheet').innerHTML=`<div class="shead"><span class="small mute">Add SnapSteal to your phone</span><button class="iconbtn" data-act="close" aria-label="Close">${ico('x',22)}</button></div>
+ <h2 style="margin-top:6px">Add SnapSteal to your Home Screen</h2>
+ <ol class="steps"><li>Tap the Share button in Safari's toolbar.</li><li>Choose “Add to Home Screen”, then Add.</li></ol>
+ <p class="small mute" style="margin-top:12px">On iPhone, apps can't receive shared photos from other apps yet. Take a screenshot of the outfit, then open SnapSteal and tap Upload.</p>
+ <div class="row pwlinks"><button class="chip" data-act="close">Done</button></div>`;track('install_prompt')}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();App.evt=e;App.hint();if(S.view==='settings')renderSettings()});
+addEventListener('appinstalled',()=>{App.evt=null;track('app_install');App.hint();if(S.view==='settings')renderSettings()});
+function installCard(){if(!App.can())return'';return`<div class="setcard"><h2>Get the app</h2><p class="small mute">${App.phone()?(App.ios()?'Add SnapSteal to your Home Screen for one-tap scanning.':'Install SnapSteal, then share outfit photos and screenshots to it straight from Instagram, TikTok, Pinterest or your gallery.'):'Install SnapSteal as an app on this computer.'}</p><div class="btnrow"><button class="btn sm acc" data-act="install">${App.ios()&&!App.evt?'Show me how':'Install SnapSteal'}</button></div></div>`}
 /* ---------- boot ---------- */
 $('#heroImg').src=DEMO_URL;
 $('#heroTags').innerHTML=DEMO.map((d,i)=>{const b=d.box,c=d.pt||[b[0]+b[2]/2,b[1]+b[3]/2];return `<span class="tag${i===0?' on':''}" style="left:${c[0]*100}%;top:${c[1]*100}%;animation-delay:${0.5+i*0.18}s">${i+1}</span>`}).join('');
@@ -1173,7 +1226,7 @@ go('scan');renderPrefsBtn();setUILang();
  if(!window.claude||!claude.use){
   /* hosted outside claude.ai: this site's own /api (scans, accounts, plans) */
   await loadAll();
-  if(/^https?:$/.test(location.protocol)){AI={hosted:true};AIimg=true;await Acct.boot()}
+  if(/^https?:$/.test(location.protocol)){AI={hosted:true};AIimg=true;App.hint();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});await Acct.boot();await takeShare()}
   return}
  try{AI=await claude.use('sample');if(AI&&AI.limits){const l=await AI.limits();AIimg=!!(l&&l.images)}}catch(e){AI=null}
  await Store.init();

@@ -16,6 +16,10 @@ export function createApp(): Express {
   app.set("trust proxy", true);
 
   // Webhooks verify signatures over the raw body, so they come before express.json().
+  // Shares sent to the installed app are normally caught by the service worker (sw.js). If one reaches
+  // the server (worker not active yet), send the person back to the app to try again.
+  app.post("/share-target", (_req, res) => res.redirect(303, "/?share=retry"));
+  app.get("/share-target", (_req, res) => res.redirect(302, "/"));
   app.post("/api/webhooks/stripe", express.raw({ type: "application/json" }), handleStripeWebhook);
   app.post("/api/webhooks/clerk", express.raw({ type: "application/json" }), handleClerkWebhook);
 

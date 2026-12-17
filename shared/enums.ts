@@ -80,6 +80,10 @@ export const EVENT_TYPES = [
   "paywall_dismiss",
   "product_view",
   "product_click",
+  "share_import",
+  "share_link",
+  "install_prompt",
+  "app_install",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
