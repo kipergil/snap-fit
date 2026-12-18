@@ -461,7 +461,7 @@ const ls={get(k,d){try{const v=localStorage.getItem('snapfit:'+k);return v?JSON.
    Elements inside [translate="no"] are left alone (photo-derived and shop text). */
 const TR_UI={
  // navigation and headers
- 'Scan':'Tara','Saved':'Kayıtlı','History':'Geçmiş','Plan':'Plan','Settings':'Ayarlar','Sections':'Bölümler',
+ 'Terms, refunds & privacy':'Koşullar, iadeler ve gizlilik','Scan':'Tara','Saved':'Kayıtlı','History':'Geçmiş','Plan':'Plan','Settings':'Ayarlar','Sections':'Bölümler',
  'Shopping settings':'Alışveriş ayarları','Shopping country':'Alışveriş ülkesi','Shops, currency and search language':'Mağazalar, para birimi ve arama dili',
  'United Kingdom':'Birleşik Krallık','Türkiye':'Türkiye','left':'kaldı','Sign in':'Giriş yap','Your account':'Hesabın','Scans':'Taramalar',
  // scan, empty state
@@ -1067,10 +1067,12 @@ function renderSettings(){const r=reg(),on=enabled(),[a,b]=rng(),f=S.shopFilter.
   <div class="row" style="gap:8px;margin:12px 0"><input type="text" id="shopQ" placeholder="Find a shop" value="${esc(S.shopFilter)}" style="flex:1 1 180px"><button class="chip" data-act="shopsAll">All on</button><button class="chip" data-act="shopsDef">Defaults</button><button class="chip" data-act="shopsNone">All off</button></div>
   ${GROUPS.map(([gk,gl])=>{const list=r.shops.filter(s=>s.grp===gk&&(!f||s.n.toLowerCase().includes(f)||s.host.includes(f)));if(!list.length)return'';return `<p class="lab" style="margin-top:16px">${esc(gl)}</p><div class="shoplist">${list.map(s=>`<label class="shoprow"><span class="lg">${esc(s.n[0])}</span><span class="nm">${esc(s.n)}<small>${esc(s.host)}${s.u.startsWith('site:')?' · via Google':''}${s.price?' · price filter':''}${s.tiers.includes('less')&&s.grp!=='used'?' · in “For less”':''}</small></span><input type="checkbox" role="switch" class="sw" data-shop="${esc(s.id)}"${on.has(s.id)?' checked':''}></label>`).join('')}</div>`}).join('')||'<p class="mute">No shops match.</p>'}
  </div>
- <p class="small mute">${Store.db||Store.api?'Your settings, saved pieces and scans are private to you and follow you across devices.':'Settings, saved pieces and scans are kept in this browser only.'}</p>`}
+ <p class="small mute">${Store.db||Store.api?'Your settings, saved pieces and scans are private to you and follow you across devices.':'Settings, saved pieces and scans are kept in this browser only.'}</p>
+ ${legalLink()}`}
+const legalLink=()=>`<p class="small mute" style="text-align:center;margin:18px 0 0"><a href="/terms.html" target="_blank" rel="noopener" style="color:inherit">Terms, refunds &amp; privacy</a></p>`;
 /* ---------- Plan view: account, plan and usage (app settings stay in Settings) ---------- */
 const planOn=()=>!!Acct.cfg;
-function renderPlan(){const el=$('#planBody');if(!el)return;el.innerHTML=`${acctCard()||`<div class="setcard"><h2>Plan</h2><p class="small mute">Plans aren't available here yet. Every scan is free for now.</p></div>`}${statsCard()}`}
+function renderPlan(){const el=$('#planBody');if(!el)return;el.innerHTML=`${acctCard()||`<div class="setcard"><h2>Plan</h2><p class="small mute">Plans aren't available here yet. Every scan is free for now.</p></div>`}${statsCard()}${legalLink()}`}
 function renderPlanTabs(){$$('.tab[data-view="plan"]').forEach(t=>t.hidden=!planOn())}
 function setRegion(v){if(!R[v]||v===S.region){closeCtry();return}S.region=v;S.shopFilter='';savePrefs();closeCtry();setUILang();renderPrefsBtn();renderScan();renderSaved();if(S.view==='settings')renderSettings();if(S.detail)renderDetail();toast(`Shopping in ${R[v].label} (${R[v].cur})`)}
 function openCtry(){const m=$('#ctryMenu');m.innerHTML=`<p>Shops, currency and search language</p>${Object.entries(R).map(([k,v])=>`<button role="menuitemradio" aria-checked="${S.region===k}" data-act="pickRegion" data-v="${k}"><span>${esc(v.label)} <small>${esc(v.cur)}</small></span>${S.region===k?ico('check',18):''}</button>`).join('')}`;
