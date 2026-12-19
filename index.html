@@ -7,6 +7,18 @@
 <script defer src="https://cloud.umami.is/script.js" data-website-id="505cc26e-b012-45bf-bf4e-2be8851439f3" data-domains="www.snapsteal.xyz"></script>
 <script defer src="https://kipergil.github.io/feedback/feedback.js?v=1" data-endpoint="https://directus-kips-u25134.vm.elestio.app" data-app="SnapSteal" data-position="left"></script>
 <meta name="description" content="See it. Snap it. Steal the look. Snap any outfit and SnapSteal tags every piece, with the closest match, cheaper lookalikes and pre-loved finds at UK and Turkish shops.">
+<link rel="canonical" href="https://www.snapsteal.xyz/">
+<link rel="alternate" hreflang="en" href="https://www.snapsteal.xyz/">
+<link rel="alternate" hreflang="tr" href="https://www.snapsteal.xyz/tr">
+<link rel="alternate" hreflang="x-default" href="https://www.snapsteal.xyz/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SnapSteal">
+<meta property="og:url" content="https://www.snapsteal.xyz/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="SnapSteal: snap the outfit, steal the look">
+<meta property="og:description" content="Snap any outfit and SnapSteal tags every piece, then builds searches for the closest match, cheaper lookalikes and pre-loved finds at UK and Turkish shops.">
+<meta property="og:image" content="https://www.snapsteal.xyz/icons/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -822,7 +834,7 @@ async function resumePending(){if(!(Acct.quota&&Acct.quota.remaining>0))return;l
  if(!f&&u){try{const b=await(await fetch(u)).blob();f=new File([b],'photo.jpg',{type:b.type||'image/jpeg'})}catch(e){}}
  dropPending();if(f){closeSheet();startScan(f)}}
 function applyPrefs(p){if(p&&R[p.region])S.region=p.region;if(p&&['','women','men'].includes(p.dept))S.dept=p.dept||'';if(p&&p.price&&typeof p.price==='object')S.price=p.price;if(p&&p.shops&&typeof p.shops==='object')for(const k of Object.keys(R))if(Array.isArray(p.shops[k]))S.shops[k]=p.shops[k].map(String)}
-async function loadAll(){applyPrefs(await Store.prefs());setUILang();const[sv,sc,li]=await Promise.all([Store.list('saved'),Store.list('scans'),Store.list('lists')]);
+async function loadAll(){const p0=await Store.prefs();if(!(p0&&p0.region)&&/^\/tr\/?$/.test(location.pathname))S.region='tr';applyPrefs(p0);setUILang();const[sv,sc,li]=await Promise.all([Store.list('saved'),Store.list('scans'),Store.list('lists')]);
  S.saved=(sv||[]).filter(s=>s&&s.it&&s.it.name);S.lists=(li||[]).filter(l=>l&&l.id&&l.name).sort((a,b)=>(a.t||0)-(b.t||0));if(S.listFilter&&!S.lists.some(l=>l.id===S.listFilter))S.listFilter=null;S.scans=(sc||[]).filter(s=>s&&s.img);renderPrefsBtn();renderSaved();renderHistory();if(S.view==='settings')renderSettings()}
 
 /* ---------- helpers ---------- */
