@@ -20,11 +20,24 @@
     {
       "source": "/share-target",
       "destination": "/api"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api"
+    },
+    {
+      "source": "/tr",
+      "destination": "/api"
     }
   ],
   "functions": {
     "api/index.ts": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "index.html"
     }
   },
   "headers": [
