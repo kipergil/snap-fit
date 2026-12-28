@@ -705,14 +705,19 @@ async function authToken(){try{return Acct.clerk&&Acct.clerk.session?await Acct.
 async function api(path,{method='GET',body,keepalive}={}){const h={'X-Guest-Id':guestId()},t=await authToken();if(t)h.Authorization='Bearer '+t;if(body!==undefined)h['Content-Type']='application/json';
  const r=await fetch('/api'+path,{method,headers:h,body:body!==undefined?JSON.stringify(body):undefined,keepalive});let d=null;try{d=await r.json()}catch(e){}
  if(!r.ok)throw{...(d||{}),status:r.status,code:r.status===429?'rate_limited':'error',message:(d&&d.message)||'HTTP '+r.status};return d||{}}
-function track(type,x={}){if(!Acct.cfg)return;const u=ls.get('utm',null);api('/events',{method:'POST',body:{type,region:S.region,intent:intentOn(),variant:S.variant,utmSource:u&&u.source||null,...x},keepalive:true}).catch(()=>{})}
+/* Anonymous counts in our own Umami: fixed labels only, never search words, photos or ids. Separate from the app's own /api/events record. */
+function count(name,data){let n=0;const go=()=>{if(window.umami){try{window.umami.track(d=>({...d,url:location.pathname,title:'',referrer:'',name,data:{region:S.region,...data}}))}catch(e){}}else if(++n<20)setTimeout(go,500)};go()}
+const isReload=()=>{const n=performance.getEntriesByType('navigation')[0];return!!n&&n.type==='reload'};
+let signUpCounted=false;
+function countSignUp(){const u=Acct.clerk&&Acct.clerk.user;if(signUpCounted||!u||!u.createdAt||Date.now()-Number(u.createdAt)>120000||isReload())return;signUpCounted=true;count('sign_up')}
+function track(type,x={}){count(type,{...(x.tier?{tier:x.tier}:{}),...(type==='shop_click'&&x.shop?{shop:x.shop}:{})});if(!Acct.cfg)return;const u=ls.get('utm',null);api('/events',{method:'POST',body:{type,region:S.region,intent:intentOn(),variant:S.variant,utmSource:u&&u.source||null,...x},keepalive:true}).catch(()=>{})}
 const Acct={cfg:null,clerk:null,user:null,quota:null,uid:null,
  on(){return!!(this.cfg&&this.cfg.accounts)},
  async boot(){try{this.cfg=await api('/config')}catch(e){return}
   await this.refresh();
   if(this.cfg.clerkPublishableKey){try{await loadClerk(this.cfg.clerkPublishableKey);this.clerk=window.Clerk;this.clerk.addListener(()=>this.changed());await this.changed()}catch(e){console.warn('Sign-in is unavailable',e)}}
   renderAcct();await afterCheckout()},
- async changed(){const id=this.clerk&&this.clerk.user?this.clerk.user.id:null;if(id===this.uid)return;this.uid=id;
+ async changed(){const id=this.clerk&&this.clerk.user?this.clerk.user.id:null;if(id===this.uid)return;this.uid=id;countSignUp();
   await this.refresh();Store.api=!!(this.user&&this.on());if(Store.api){await syncIntent();await importLocal()}await loadAll();renderAcct();
   if(this.user)await resumePending()},
  async refresh(){try{const d=await api('/me?region='+S.region);this.user=d.user;this.quota=d.quota}catch(e){this.user=null}renderAcct()}
@@ -817,11 +822,12 @@ function acctCard(){if(!Acct.cfg||(!Acct.on()&&!Acct.quota))return'';const u=Acc
  ${freeBanner()}<div class="btnrow">${u.plan==='free'?'<button class="btn sm acc" data-act="plans">Upgrade</button>':'<button class="btn sm ghost" data-act="plans">Change plan</button>'}${u.hasBilling&&!mockBilling()?'<button class="btn sm ghost" data-act="portal">Manage billing</button>':''}<button class="btn sm ghost" data-act="profile">Edit profile</button><button class="btn sm ghost" data-act="signout">Sign out</button></div>
  <div class="btnrow"><button class="chip" data-act="delAcct">Delete my SnapSteal data</button></div></div>`}
 async function checkout(plan,interval){track('checkout_start');try{await stashPending();const d=await api('/billing/checkout',{method:'POST',body:{plan,interval:interval||'month',lang:UIL}});
-  if(d.mock){Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(plan==='pass'?`Your Pass runs until ${new Date(d.user.passUntil).toLocaleDateString(LOC())} (free for now).`:`You're on ${planName(d.user.plan)} (free for now).`);await resumePending();return}
+  if(d.mock){count('plan_free_switch',{plan});Acct.user=d.user;await Acct.refresh();closeSheet();renderAcct();toast(plan==='pass'?`Your Pass runs until ${new Date(d.user.passUntil).toLocaleDateString(LOC())} (free for now).`:`You're on ${planName(d.user.plan)} (free for now).`);await resumePending();return}
   location.href=d.url}catch(e){if(e.needs==='portal')return portal();toast(e.message||'Couldn\'t start checkout')}}
 async function portal(){try{const d=await api('/billing/portal',{method:'POST',body:{lang:UIL}});location.href=d.url}catch(e){toast(e.message||'Couldn\'t open billing')}}
 async function stashPending(){if(!S.retry)return;try{const u=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(S.retry)});sessionStorage.setItem('snapfit:pending',u)}catch(e){}}
 async function afterCheckout(){const p=new URLSearchParams(location.search),c=p.get('checkout'),pass=p.get('kind')==='pass';if(!c&&!p.get('billing'))return;history.replaceState(null,'',location.pathname);
+ if(!isReload()&&c==='success')count('purchase',{kind:pass?'pass':'subscription'});else if(!isReload()&&c==='cancel')count('checkout_cancel');
  if(c==='success'){const before=Acct.user&&Acct.user.passUntil,done=()=>Acct.user&&(pass?Acct.user.passUntil&&Acct.user.passUntil!==before:Acct.user.plan!=='free');
   toast('Payment received. Updating your plan…');for(let i=0;i<8&&Acct.user&&!done();i++){await new Promise(r=>setTimeout(r,1500));await Acct.refresh()}
   toast(!done()?'Your plan will update in a moment.':pass?`Your Pass runs until ${new Date(Acct.user.passUntil).toLocaleDateString(LOC())}. Happy scanning!`:`You're on ${planName(Acct.user.plan)}. Happy scanning!`)}
@@ -921,12 +927,12 @@ async function startScan(file){
  await setPhoto(URL.createObjectURL(blob)).catch(()=>{});S.preparing=false;
  if(!S.photo){renderScan();toast('Couldn\'t open that image');return}
  if(!AI||!AIimg){S.err='Photo analysis isn\'t available in this view. Open SnapSteal on claude.ai while signed in, or try the sample outfit.';renderScan();return}
- S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();
+ S.busy=true;$('#busyText').textContent='Finding garments…';renderScan();count('scan_start');
  const steps=[[5000,'Reading colours and fabrics…'],[11000,'Writing shop searches…'],[20000,'Almost there…']].map(([ms,t])=>setTimeout(()=>{if(S.busy)$('#busyText').textContent=t},ms));
  try{const v=await ask('outfit',blob);S.items=(Array.isArray(v.items)?v.items:[]).filter(x=>x&&(x.name||x.noun)&&Array.isArray(x.box)&&x.box.length===4).slice(0,8).map(x=>norm(x));
   S.faces=(Array.isArray(v.faces)?v.faces:[]).filter(f=>Array.isArray(f)&&f.length===4).map(f=>f.map(n=>Math.min(1,Math.max(0,+n||0))));
   S.quality=['blurry','dark','cropped','no_person'].includes(v.quality)?v.quality:'good';
-  if(S.items.length)saveScan();
+  count('scan_done',{items:S.items.length});if(S.items.length)saveScan();
  }catch(e){if(e&&e.status===402){S.retry=blob;if(e.quota){Acct.quota=e.quota;renderAcct()}S.err=e.message||'You\'ve used your scans for now.';S.needs=e.needs||'upgrade';track('limit_hit');if(e.needs!=='wait')setTimeout(()=>openPaywall(),400)}else S.err=aiError(e)}
  steps.forEach(clearTimeout);S.busy=false;renderScan();
 }
