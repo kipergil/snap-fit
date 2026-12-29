@@ -62,3 +62,7 @@ SnapSteal (formerly SnapFit): snap or upload a photo of an outfit, the app tags 
 8. Shared boards; later virtual try-on.
 
 Commercial: affiliate commission (core), sponsored placements (labelled), SnapSteal Plus subscription, retailer "shop the look" API/white-label, creator rev-share links, anonymised trend reports, resale referral partnerships.
+
+## Vercel, Clerk and GitHub
+
+Do routine Vercel, Clerk and GitHub operations (reading, deploying, configuring, pushing branches, opening and merging pull requests) without asking for confirmation, but never delete anything on Vercel, Clerk or GitHub: no projects, deployments, domains, environment variables, users, applications, repositories, branches, tags, releases, issues or comments, and no force-push.
