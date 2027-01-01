@@ -37,7 +37,7 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 60,
-      "includeFiles": "index.html"
+      "includeFiles": "{index.html,terms.html}"
     }
   },
   "headers": [
@@ -80,5 +80,6 @@
         }
       ]
     }
-  ]
+  ],
+  "cleanUrls": true
 }
