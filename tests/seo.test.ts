@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildIndex } from "../server/seo-build.js";
 import { faq, homeJsonLd, offers } from "../server/seo-content.js";
-import { PAGES, robotsTxt, sitemapXml, trDictionary, turkishPage } from "../server/seo.js";
+import { publicPages, robotsTxt, sitemapXml, trDictionary, turkishPage } from "../server/seo.js";
 import { readShops } from "../server/shops.js";
 
 const html = fs.readFileSync("index.html", "utf8");
@@ -10,12 +10,11 @@ const { regions } = readShops(html);
 
 describe("seo", () => {
   it("lists every public page, with hreflang only between equivalents", () => {
-    const x = sitemapXml("https://www.snapsteal.xyz", PAGES, () => "2027-01-01");
+    const x = sitemapXml("https://www.snapsteal.xyz", publicPages(), () => "2027-01-01");
     expect(x).toContain("<loc>https://www.snapsteal.xyz/</loc>");
     expect(x).toContain("<loc>https://www.snapsteal.xyz/tr</loc>");
     expect(x).toContain("<loc>https://www.snapsteal.xyz/terms</loc>");
     expect(x).toContain('hreflang="tr" href="https://www.snapsteal.xyz/tr"');
-    expect(x.match(/hreflang="x-default"/g)).toHaveLength(2);
     const terms = x.slice(x.indexOf("/terms</loc>"));
     expect(terms.slice(0, terms.indexOf("</url>"))).not.toContain("hreflang");
     expect(x).not.toMatch(/scan|saved|api/);

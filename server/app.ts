@@ -5,6 +5,7 @@ import { router } from "./routes.js";
 import { handleClerkWebhook } from "./webhooks/clerk.js";
 import { handleStripeWebhook } from "./webhooks/stripe.js";
 import { handleRobots, handleSitemap, handleTurkishPage } from "./seo.js";
+import { handleLanding, landingPaths } from "./landing.js";
 
 /**
  * The whole API as one Express app, served by a single Vercel function
@@ -22,6 +23,7 @@ export function createApp(): Express {
   app.get("/sitemap.xml", handleSitemap);
   app.get("/robots.txt", handleRobots);
   app.get(["/tr", "/tr/"], handleTurkishPage);
+  app.get(landingPaths(), handleLanding);
   app.post("/share-target", (_req, res) => res.redirect(303, "/?share=retry"));
   app.get("/share-target", (_req, res) => res.redirect(302, "/"));
   app.post("/api/webhooks/stripe", express.raw({ type: "application/json" }), handleStripeWebhook);
