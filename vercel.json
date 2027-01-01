@@ -32,6 +32,22 @@
     {
       "source": "/tr",
       "destination": "/api"
+    },
+    {
+      "source": "/cheaper-lookalikes",
+      "destination": "/api"
+    },
+    {
+      "source": "/second-hand",
+      "destination": "/api"
+    },
+    {
+      "source": "/shops",
+      "destination": "/api"
+    },
+    {
+      "source": "/tr/:slug",
+      "destination": "/api"
     }
   ],
   "functions": {

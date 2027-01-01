@@ -8,7 +8,8 @@ import vm from "node:vm";
  * is plain data code with no browser dependencies; it runs here in an empty sandbox.
  */
 export type Tier = "best" | "less" | "used";
-export type Shop = { id: string; n: string; grp: string; tiers: Tier[]; host: string; def?: number; cheap?: number };
+/** asc: can sort cheapest first; pf: takes a price filter; site: searched through a Google site: search. */
+export type Shop = { id: string; n: string; grp: string; tiers: Tier[]; host: string; def?: number; cheap?: number; asc: boolean; pf: boolean; site: boolean };
 export type Region = { label: string; short: string; cur: string; shops: Shop[] };
 export type Regions = Record<"uk" | "tr", Region>;
 export type Groups = [string, string][];
@@ -16,12 +17,14 @@ export type Groups = [string, string][];
 export function readShops(html: string): { regions: Regions; groups: Groups } {
   const m = html.match(/\/\* shops:start[^*]*\*\/([\s\S]*?)\/\* shops:end \*\//);
   if (!m) throw new Error("index.html: shops block not found");
-  const out = vm.runInNewContext(`${m[1]}\n;({R, GROUPS})`, {}, { timeout: 1000 }) as { R: Regions; GROUPS: Groups };
-  const clean = (r: Region): Region => ({
+  type Raw = Omit<Shop, "asc" | "pf" | "site"> & { u: string; asc?: string; price?: unknown };
+  type RawRegion = Omit<Region, "shops"> & { shops: Raw[] };
+  const out = vm.runInNewContext(`${m[1]}\n;({R, GROUPS})`, {}, { timeout: 1000 }) as { R: Record<"uk" | "tr", RawRegion>; GROUPS: Groups };
+  const clean = (r: RawRegion): Region => ({
     label: r.label,
     short: r.short,
     cur: r.cur,
-    shops: r.shops.map((s) => ({ id: s.id, n: s.n, grp: s.grp, tiers: [...s.tiers], host: s.host, def: s.def, cheap: s.cheap })),
+    shops: r.shops.map((s) => ({ id: s.id, n: s.n, grp: s.grp, tiers: [...s.tiers], host: s.host, def: s.def, cheap: s.cheap, asc: Boolean(s.asc), pf: Boolean(s.price), site: s.u.startsWith("site:") })),
   });
   return { regions: { uk: clean(out.R.uk), tr: clean(out.R.tr) }, groups: out.GROUPS.map(([a, b]) => [a, b]) };
 }

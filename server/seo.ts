@@ -3,6 +3,9 @@ import path from "node:path";
 import type { Request, Response } from "express";
 import { HOME_TR, homeJsonLd, ldScript, ORIGIN } from "./seo-content.js";
 import { indexHtml, shops } from "./shops.js";
+import { trDictionary } from "./seo-dict.js";
+import { homeFooter, indexable, LANDINGS } from "./landing.js";
+export { trDictionary };
 
 /**
  * Search engine files. Public pages: the app's home page in English (/) and Turkish (/tr), and
@@ -13,11 +16,22 @@ import { indexHtml, shops } from "./shops.js";
  */
 export type PublicPage = { path: string; lang: "en" | "tr"; alt?: string; changefreq: "daily" | "weekly" | "monthly"; priority: number; file?: string };
 
-export const PAGES: PublicPage[] = [
+export const STATIC_PAGES: PublicPage[] = [
   { path: "/", lang: "en", alt: "/tr", changefreq: "weekly", priority: 1, file: "index.html" },
   { path: "/tr", lang: "tr", alt: "/", changefreq: "weekly", priority: 0.9, file: "index.html" },
   { path: "/terms", lang: "en", changefreq: "monthly", priority: 0.3, file: "terms.html" },
 ];
+
+/** The static pages plus every landing page that has enough shops; hreflang only when both sides are listed. */
+export function publicPages(): PublicPage[] {
+  const { regions } = shops();
+  const land = LANDINGS.filter((d) => indexable(d, regions[d.region]));
+  const listed = new Set(land.map((d) => d.path));
+  return [
+    ...STATIC_PAGES,
+    ...land.map((d) => ({ path: d.path, lang: d.lang, alt: d.alt && listed.has(d.alt) ? d.alt : undefined, changefreq: "weekly" as const, priority: 0.8, file: "index.html" })),
+  ];
+}
 
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -31,7 +45,7 @@ function lastmodOf(file?: string): string | undefined {
 }
 
 /** Every public page, with hreflang links between equivalent pages (Google's sitemap format). */
-export function sitemapXml(origin = ORIGIN, pages = PAGES, lastmod: (p: PublicPage) => string | undefined = (p) => lastmodOf(p.file)): string {
+export function sitemapXml(origin = ORIGIN, pages = publicPages(), lastmod: (p: PublicPage) => string | undefined = (p) => lastmodOf(p.file)): string {
   const byPath = new Map(pages.map((p) => [p.path, p]));
   const urls = pages.map((p) => {
     const alt = p.alt ? byPath.get(p.alt) : undefined;
@@ -67,21 +81,6 @@ Disallow: /share-target
 
 Sitemap: ${origin}/sitemap.xml
 `;
-}
-
-/** English → Turkish pairs from TR_UI in index.html (including the generated FAQ strings). */
-export function trDictionary(html: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const un = (s: string) => s.replace(/\\(['"\\])/g, "$1").replace(/\\n/g, "\n");
-  const blocks = [html.match(/const TR_UI=\{([\s\S]*?)\n\};/)?.[1] ?? "", html.match(/Object\.assign\(TR_UI,(\{[\s\S]*?\})\);/)?.[1] ?? "{}"];
-  const re = /(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*:\s*(['"])((?:\\.|(?!\3)[^\\\n])*)\3/g;
-  for (const m of blocks[0].matchAll(re)) out.set(un(m[2]), un(m[4]));
-  try {
-    for (const [k, v] of Object.entries(JSON.parse(blocks[1]) as Record<string, string>)) out.set(k, v);
-  } catch {
-    /* generated block missing: nothing to add */
-  }
-  return out;
 }
 
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -126,7 +125,7 @@ export function turkishPage(html: string, origin = ORIGIN): string {
     .replace(/<meta property="og:locale" content="[^"]*">/, '<meta property="og:locale" content="tr_TR">')
     .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${xml(HOME_TR.title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${xml(HOME_TR.description)}">`)
-    .replace('<a href="/tr" hreflang="tr" lang="tr" translate="no" id="langLink">Türkçe</a>', '<a href="/" hreflang="en" lang="en" translate="no" id="langLink">English</a>')
+    .replace(/(<!-- seo:foot:start -->)[\s\S]*?(<!-- seo:foot:end -->)/, (_m, a, b) => `${a}\n${homeFooter("tr")}\n${b}`)
     .replace(/(<!-- seo:jsonld:start -->)[\s\S]*?(<!-- seo:jsonld:end -->)/, (_m, a, b) => `${a}\n${ldScript(homeJsonLd("tr", regions))}\n${b}`);
   return translateStatic(out, trDictionary(html));
 }
