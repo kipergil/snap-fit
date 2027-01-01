@@ -1,48 +1,65 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Request, Response } from "express";
-import { config } from "./config.js";
+import { HOME_TR, homeJsonLd, ldScript, ORIGIN } from "./seo-content.js";
+import { indexHtml, shops } from "./shops.js";
 
 /**
- * Search engine files. The public site is the app's landing page in English (/) and Turkish (/tr).
- * Scans, items, saved pieces and lists are private to each user (behind sign-in, with photos),
- * so they are never listed here and robots.txt keeps crawlers out of the API.
- * Add a public page to PAGES and it appears in the sitemap with its language alternates.
+ * Search engine files. Public pages: the app's home page in English (/) and Turkish (/tr), and
+ * the terms page. Scans, items, saved pieces and lists are private to each user (behind sign-in,
+ * with photos), so they are never listed and robots.txt keeps crawlers out of the API.
+ * Add a public page to PAGES and it appears in the sitemap; `alt` pairs it with its equivalent
+ * in the other language (hreflang in both directions).
  */
-export type PublicPage = { path: string; lang: "en" | "tr"; changefreq: "daily" | "weekly" | "monthly"; priority: number };
+export type PublicPage = { path: string; lang: "en" | "tr"; alt?: string; changefreq: "daily" | "weekly" | "monthly"; priority: number; file?: string };
 
 export const PAGES: PublicPage[] = [
-  { path: "/", lang: "en", changefreq: "weekly", priority: 1 },
-  { path: "/tr", lang: "tr", changefreq: "weekly", priority: 0.9 },
+  { path: "/", lang: "en", alt: "/tr", changefreq: "weekly", priority: 1, file: "index.html" },
+  { path: "/tr", lang: "tr", alt: "/", changefreq: "weekly", priority: 0.9, file: "index.html" },
+  { path: "/terms", lang: "en", changefreq: "monthly", priority: 0.3, file: "terms.html" },
 ];
 
-const base = () => config().APP_BASE_URL.replace(/\/$/, "") || "https://www.snapsteal.xyz";
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Every public page, each with hreflang links to all language versions (Google's sitemap format). */
-export function sitemapXml(origin = base(), pages = PAGES, lastmod?: string): string {
-  const alternates = [
-    ...pages.map((p) => `    <xhtml:link rel="alternate" hreflang="${p.lang}" href="${xml(origin + p.path)}"/>`),
-    `    <xhtml:link rel="alternate" hreflang="x-default" href="${xml(origin + "/")}"/>`,
-  ].join("\n");
-  const urls = pages
-    .map(
-      (p) => `  <url>
-    <loc>${xml(origin + p.path)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ""}
-    <changefreq>${p.changefreq}</changefreq>
-    <priority>${p.priority.toFixed(1)}</priority>
-${alternates}
-  </url>`,
-    )
-    .join("\n");
+function lastmodOf(file?: string): string | undefined {
+  if (!file) return undefined;
+  try {
+    return fs.statSync(path.join(process.cwd(), file)).mtime.toISOString().slice(0, 10);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every public page, with hreflang links between equivalent pages (Google's sitemap format). */
+export function sitemapXml(origin = ORIGIN, pages = PAGES, lastmod: (p: PublicPage) => string | undefined = (p) => lastmodOf(p.file)): string {
+  const byPath = new Map(pages.map((p) => [p.path, p]));
+  const urls = pages.map((p) => {
+    const alt = p.alt ? byPath.get(p.alt) : undefined;
+    const links = alt
+      ? [p, alt]
+          .sort((a, b) => a.lang.localeCompare(b.lang))
+          .map((x) => `    <xhtml:link rel="alternate" hreflang="${x.lang}" href="${xml(origin + x.path)}"/>`)
+          .concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${xml(origin + (p.lang === "en" ? p.path : alt.path))}"/>`)
+      : [];
+    const lm = lastmod(p);
+    return [
+      "  <url>",
+      `    <loc>${xml(origin + p.path)}</loc>`,
+      ...(lm ? [`    <lastmod>${lm}</lastmod>`] : []),
+      `    <changefreq>${p.changefreq}</changefreq>`,
+      `    <priority>${p.priority.toFixed(1)}</priority>`,
+      ...links,
+      "  </url>",
+    ].join("\n");
+  });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${urls}
+${urls.join("\n")}
 </urlset>
 `;
 }
 
-export function robotsTxt(origin = base()): string {
+export function robotsTxt(origin = ORIGIN): string {
   return `User-agent: *
 Allow: /
 Disallow: /api/
@@ -52,51 +69,78 @@ Sitemap: ${origin}/sitemap.xml
 `;
 }
 
-const TR_TITLE = "SnapSteal: Kombinini çek, tarzı kap";
-const TR_DESC =
-  "Gör. Çek. Tarzı kap. Beğendiğin kombinin fotoğrafını çek; SnapSteal her parçayı etiketler, en yakın eşleşme, daha ucuz benzerleri ve ikinci el seçenekler için Türkiye ve Birleşik Krallık mağazalarında aramaları hazırlar.";
+/** English → Turkish pairs from TR_UI in index.html (including the generated FAQ strings). */
+export function trDictionary(html: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const un = (s: string) => s.replace(/\\(['"\\])/g, "$1").replace(/\\n/g, "\n");
+  const blocks = [html.match(/const TR_UI=\{([\s\S]*?)\n\};/)?.[1] ?? "", html.match(/Object\.assign\(TR_UI,(\{[\s\S]*?\})\);/)?.[1] ?? "{}"];
+  const re = /(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*:\s*(['"])((?:\\.|(?!\3)[^\\\n])*)\3/g;
+  for (const m of blocks[0].matchAll(re)) out.set(un(m[2]), un(m[4]));
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(blocks[1]) as Record<string, string>)) out.set(k, v);
+  } catch {
+    /* generated block missing: nothing to add */
+  }
+  return out;
+}
 
-/** index.html with a Turkish <head> (lang, title, description, canonical, Open Graph) for /tr. */
-export function turkishPage(html: string, origin = base()): string {
-  return html
-    .replace('<html lang="en">', '<html lang="tr">')
-    .replace(/<title>[^<]*<\/title>/, `<title>${xml(TR_TITLE)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${xml(TR_DESC)}">`)
+const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const encode = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Translates the static text of the home view (before the results markup) through TR_UI. */
+function translateStatic(html: string, dict: Map<string, string>): string {
+  const start = html.indexOf("<main>");
+  const end = html.indexOf('<div id="scanRes"');
+  if (start < 0 || end < start) return html;
+  const one = (t: string) => dict.get(t) ?? null;
+  const sentences = (t: string) => {
+    const ss = t.split(/(?<=[.!?…])\s+/);
+    if (ss.length < 2) return null;
+    let hit = false;
+    const out = ss.map((s) => {
+      const x = one(s);
+      if (x != null) hit = true;
+      return x ?? s;
+    });
+    return hit ? out.join(" ") : null;
+  };
+  const part = html.slice(start, end).replace(/>([^<>]+)</g, (m, raw: string) => {
+    const text = decode(raw);
+    const core = text.trim();
+    if (!core || !/[A-Za-z]/.test(core)) return m;
+    const tr = one(core) ?? sentences(core);
+    return tr == null ? m : `>${encode(text.replace(core, tr))}<`;
+  });
+  return html.slice(0, start) + part + html.slice(end);
+}
+
+/** index.html with a Turkish <head> and static text for /tr (the app translates the rest). */
+export function turkishPage(html: string, origin = ORIGIN): string {
+  const { regions } = shops();
+  const out = html
+    .replace('<html lang="en">', '<html lang="tr" data-pre="tr">')
+    .replace(/<title>[^<]*<\/title>/, `<title>${xml(HOME_TR.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${xml(HOME_TR.description)}">`)
     .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${origin}/tr">`)
     .replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${origin}/tr">`)
     .replace(/<meta property="og:locale" content="[^"]*">/, '<meta property="og:locale" content="tr_TR">')
-    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${xml(TR_TITLE)}">`)
-    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${xml(TR_DESC)}">`);
-}
-
-let indexHtml: string | null = null;
-let builtAt: string | undefined;
-function readIndex(): string {
-  if (indexHtml === null) {
-    const file = path.join(process.cwd(), "index.html");
-    indexHtml = fs.readFileSync(file, "utf8");
-    try {
-      builtAt = fs.statSync(file).mtime.toISOString().slice(0, 10);
-    } catch {
-      builtAt = undefined;
-    }
-  }
-  return indexHtml;
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${xml(HOME_TR.title)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${xml(HOME_TR.description)}">`)
+    .replace('<a href="/tr" hreflang="tr" lang="tr" translate="no" id="langLink">Türkçe</a>', '<a href="/" hreflang="en" lang="en" translate="no" id="langLink">English</a>')
+    .replace(/(<!-- seo:jsonld:start -->)[\s\S]*?(<!-- seo:jsonld:end -->)/, (_m, a, b) => `${a}\n${ldScript(homeJsonLd("tr", regions))}\n${b}`);
+  return translateStatic(out, trDictionary(html));
 }
 
 export function handleSitemap(_req: Request, res: Response): void {
-  try {
-    readIndex();
-  } catch {
-    /* lastmod is optional */
-  }
-  res.type("application/xml").set("Cache-Control", "public, max-age=3600").send(sitemapXml(base(), PAGES, builtAt));
+  res.type("application/xml").set("Cache-Control", "public, max-age=3600").send(sitemapXml());
 }
 
 export function handleRobots(_req: Request, res: Response): void {
   res.type("text/plain").set("Cache-Control", "public, max-age=3600").send(robotsTxt());
 }
 
+let trHtml: string | null = null;
 export function handleTurkishPage(_req: Request, res: Response): void {
-  res.type("html").set("Cache-Control", "public, max-age=300").send(turkishPage(readIndex()));
+  trHtml ??= turkishPage(indexHtml());
+  res.type("html").set("Cache-Control", "public, max-age=300").send(trHtml);
 }

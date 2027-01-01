@@ -16,7 +16,9 @@
     "directus:schema:apply": "npm --prefix directus run schema:apply",
     "directus:permissions:apply": "npm --prefix directus run permissions:apply",
     "catalogue:migrate": "tsx catalogue/migrate.ts",
-    "catalogue:ingest": "tsx catalogue/ingest.ts"
+    "catalogue:ingest": "tsx catalogue/ingest.ts",
+    "seo:build": "tsx scripts/seo-build.ts",
+    "seo:crawl": "python3 scripts/seo_crawl.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.114.0",

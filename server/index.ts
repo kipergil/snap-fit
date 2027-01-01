@@ -10,7 +10,7 @@ const app = createApp();
 app.get("/", (_req, res) => {
   res.sendFile(path.join(root, "index.html"));
 });
-app.use(express.static(root, { index: false, dotfiles: "deny" }));
+app.use(express.static(root, { index: false, dotfiles: "deny", extensions: ["html"] }));
 
 const port = Number(process.env.PORT ?? 3000);
 app.listen(port, () => {
