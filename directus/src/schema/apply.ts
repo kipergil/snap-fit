@@ -66,6 +66,8 @@ async function ensureCollection(client: Client, existing: Set<string>, def: Coll
           singleton: def.singleton ?? false,
           display_template: def.displayTemplate ?? null,
           sort_field: def.sortField ?? null,
+          // Every SnapSteal collection lives in the "snapsteal" folder of the shared instance.
+          group: "snapsteal",
         },
         schema: {},
         fields: def.fields.map(toDirectusField),

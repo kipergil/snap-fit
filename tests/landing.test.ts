@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indexable, LANDINGS, MIN_SHOPS, renderLanding, shopsFor } from "../server/landing.js";
+import { indexable, LANDINGS, MIN_SHOPS, renderLanding, shopsDataset, shopsFor } from "../server/landing.js";
 import { publicPages, sitemapXml } from "../server/seo.js";
 import { shops } from "../server/shops.js";
 
@@ -29,7 +29,7 @@ describe("landing pages", () => {
       const ld = JSON.parse(get(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
       const list = ld["@graph"].find((g: { "@type": string }) => g["@type"] === "ItemList");
       expect(list.numberOfItems).toBe(s.length);
-      expect(ld["@graph"].map((g: { "@type": string }) => g["@type"])).toEqual(["CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"]);
+      expect(ld["@graph"].map((g: { "@type": string }) => g["@type"])).toEqual(["CollectionPage", "ItemList", "BreadcrumbList", "FAQPage", ...(d.kind === "all" ? ["Dataset"] : [])]);
       for (const x of s) expect(html).toContain(`>${x.n.replace(/&/g, "&amp;")}</a>`);
     }
   });
@@ -48,5 +48,10 @@ describe("landing pages", () => {
     expect(uk).toContain('hreflang="tr" href="https://www.snapsteal.xyz/tr/benzer-urun-bulma"');
     const used = pages.find((p) => p.d.path === "/second-hand")!.html;
     expect(used).not.toContain("hreflang=");
+  });
+  it("publishes the shop dataset", () => {
+    const d = shopsDataset();
+    expect(d.countries.uk.shops).toHaveLength(regions.uk.shops.length);
+    expect(d.countries.tr.shops.find((s) => s.name === "Dolap")?.tiers).toEqual(["used"]);
   });
 });
