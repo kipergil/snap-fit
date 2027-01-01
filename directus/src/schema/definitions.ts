@@ -277,6 +277,27 @@ export const listsCollection: CollectionDefinition = {
   ],
 };
 
+export const guidesCollection: CollectionDefinition = {
+  collection: "snapsteal_guides",
+  icon: "article",
+  note: "Editorial guides for search (SEO). Written as drafts; the owner reviews and publishes. Not yet shown on the site.",
+  displayTemplate: "{{lang}} · {{status}} · {{title}}",
+  fields: [
+    idField(),
+    selectField("status", ["draft", "published", "archived"], { defaultValue: "draft", nullable: false }),
+    selectField("lang", ["en", "tr"], { defaultValue: "en", nullable: false }),
+    textField("slug", { required: true, maxLength: 120, indexed: true, note: "URL path it would be published at, e.g. /guides/find-clothes-from-instagram." }),
+    textField("title", { required: true, maxLength: 120 }),
+    textField("description", { nullable: true, maxLength: 200, note: "Meta description, 155 characters or fewer." }),
+    textField("target_query", { nullable: true, maxLength: 160, note: "Main search it answers (docs/seo-audit.md cluster)." }),
+    longTextField("body", { note: "Markdown. Links to landing pages; every factual claim has a source below." }),
+    jsonField("sources", { note: "Public sources cited: [{title, url}]." }),
+    dateCreatedField(),
+    dateUpdatedField(),
+  ],
+  relationFields: [],
+};
+
 /** Order matters: collections are created before the relation pass, users first. */
 export const allCollections: CollectionDefinition[] = [
   usersCollection,
@@ -286,4 +307,5 @@ export const allCollections: CollectionDefinition[] = [
   aiCallsCollection,
   eventsCollection,
   listsCollection,
+  guidesCollection,
 ];

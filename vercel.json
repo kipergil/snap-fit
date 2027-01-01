@@ -48,6 +48,10 @@
     {
       "source": "/tr/:slug",
       "destination": "/api"
+    },
+    {
+      "source": "/data/shops.json",
+      "destination": "/api"
     }
   ],
   "functions": {

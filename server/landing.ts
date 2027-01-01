@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 import { config } from "./config.js";
 import { ldScript, ORIGIN } from "./seo-content.js";
 import { trDictionary } from "./seo-dict.js";
+import fs from "node:fs";
+import path from "node:path";
 import { indexHtml, shops, type Region, type Shop } from "./shops.js";
 
 /**
@@ -161,9 +163,47 @@ function copy(def: LandingDef, region: Region): Copy {
   };
 }
 
+/** Date the shop data last changed: index.html's modification time in the deployment. */
+export function dataDate(): string {
+  try {
+    return fs.statSync(path.join(process.cwd(), "index.html")).mtime.toISOString().slice(0, 10);
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+const longDate = (iso: string, lang: Lang) =>
+  new Date(iso + "T12:00:00Z").toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** The open dataset behind /shops and /tr/magazalar: every shop SnapSteal searches, by country. */
+export function shopsDataset() {
+  const { regions, groups } = shops();
+  const g = Object.fromEntries(groups);
+  return {
+    name: "Shops SnapSteal searches",
+    description: "Every shop SnapSteal builds searches at, by country, with its group and the search tiers it is used for (best match, for less, pre-loved).",
+    updated: dataDate(),
+    license: "https://creativecommons.org/licenses/by/4.0/",
+    source: `${ORIGIN}/shops`,
+    countries: Object.fromEntries(
+      (["uk", "tr"] as const).map((k) => [
+        k,
+        {
+          country: regions[k].label,
+          currency: regions[k].cur,
+          shops: regions[k].shops.map((s) => ({ name: s.n, host: s.host, group: g[s.grp] ?? s.grp, tiers: s.tiers, onByDefault: Boolean(s.def), viaGoogleSiteSearch: s.site })),
+        },
+      ]),
+    ),
+  };
+}
+
+export function handleShopsData(_req: Request, res: Response): void {
+  res.type("application/json").set("Cache-Control", "public, max-age=3600").set("Access-Control-Allow-Origin", "*").send(JSON.stringify(shopsDataset(), null, 2));
+}
+
 const UI = {
-  en: { home: "SnapSteal", cta: "Scan an outfit", how: "How it works", shops: "The shops", faq: "Questions", more: "More from SnapSteal", terms: "Terms, refunds & privacy", google: "via Google", on: "on by default", other: "Türkçe" },
-  tr: { home: "SnapSteal", cta: "Bir kombin tara", how: "Nasıl çalışır", shops: "Mağazalar", faq: "Sorular", more: "SnapSteal'de daha fazlası", terms: "Koşullar, iadeler ve gizlilik", google: "Google üzerinden", on: "baştan açık", other: "English" },
+  en: { updated: "Updated", data: "Download the list as JSON (CC BY 4.0)", cite: "Free to reuse with a link to this page.", home: "SnapSteal", cta: "Scan an outfit", how: "How it works", shops: "The shops", faq: "Questions", more: "More from SnapSteal", terms: "Terms, refunds & privacy", google: "via Google", on: "on by default", other: "Türkçe" },
+  tr: { updated: "Güncellendi", data: "Listeyi JSON olarak indir (CC BY 4.0)", cite: "Bu sayfaya bağlantı vererek serbestçe kullanabilirsin.", home: "SnapSteal", cta: "Bir kombin tara", how: "Nasıl çalışır", shops: "Mağazalar", faq: "Sorular", more: "SnapSteal'de daha fazlası", terms: "Koşullar, iadeler ve gizlilik", google: "Google üzerinden", on: "baştan açık", other: "English" },
 };
 
 const homeOf = (lang: Lang) => (lang === "tr" ? "/tr" : "/");
@@ -256,6 +296,20 @@ export function renderLanding(def: LandingDef): { html: string; indexable: boole
     ],
   };
   const more = moreLinks(def.lang, def.path);
+  const updated = dataDate();
+  if (def.kind === "all")
+    ld["@graph"].push({
+      "@type": "Dataset",
+      "@id": `${url}#data`,
+      name: def.lang === "tr" ? "SnapSteal'in aradığı mağazalar" : "Shops SnapSteal searches",
+      description: shopsDataset().description,
+      url,
+      dateModified: updated,
+      license: "https://creativecommons.org/licenses/by/4.0/",
+      isAccessibleForFree: true,
+      creator: { "@id": `${ORIGIN}/#org` },
+      distribution: { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${ORIGIN}/data/shops.json` },
+    } as never);
   const html = `<!DOCTYPE html>
 <html lang="${def.lang}">
 <head>
@@ -298,6 +352,7 @@ ul.shops{list-style:none;padding:0;margin:0;display:grid;gap:8px;grid-template-c
 ul.shops li{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column}
 ul.shops a{font-weight:600;text-decoration:none}ul.shops small{color:var(--mute);overflow-wrap:anywhere}
 .faq div{margin:0 0 16px}.faq h3{text-transform:none;letter-spacing:0;color:var(--ink);font-size:16px;margin:0}.faq p{margin:4px 0 0;color:var(--mute)}
+.upd{color:var(--mute);font-size:14px;margin:-4px 0 4px}
 .note{background:var(--panel);border-radius:14px;padding:14px 16px;margin:28px 0 0;font-size:15px}
 nav.more{display:flex;flex-wrap:wrap;gap:8px 20px;margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px}nav.more a{color:var(--mute)}
 </style>
@@ -313,6 +368,7 @@ nav.more{display:flex;flex-wrap:wrap;gap:8px 20px;margin:40px 0 0;padding-top:16
 <h2>${ui.how}</h2>
 <ol class="steps">${c.steps.map(([a, b], i) => `<li><b>${i + 1}. ${esc(a)}</b>${esc(b)}</li>`).join("")}</ol>
 <h2>${ui.shops} (${s.length})</h2>
+<p class="upd">${ui.updated} <time datetime="${updated}">${longDate(updated, def.lang)}</time>${def.kind === "all" ? ` · <a href="/data/shops.json">${ui.data}</a>. ${ui.cite}` : ""}</p>
 ${byGroup}
 <p class="note">${
     def.lang === "tr"
