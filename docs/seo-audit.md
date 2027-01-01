@@ -68,3 +68,39 @@ All within "good" (LCP < 2.5 s, CLS < 0.1, TBT < 200 ms). Transfer excludes cros
 ### Search Console and Bing: what the owner must export
 
 After four weeks of data: Search Console → Performance → Queries and Pages (last 28 days, CSV), Indexing → Pages (indexed count and reasons for not indexed). Bing Webmaster Tools: import the site from Search Console, then the same exports. These replace the autocomplete guesses above.
+
+## Phases 1–4: what changed (2027-01-01)
+
+| Phase | PR | What |
+|---|---|---|
+| 1 | #39 | Keyword-first titles and descriptions; one H1 per page; WebSite, Organization, WebApplication (offers from `shared/plans.ts`) and FAQPage JSON-LD; visible FAQ generated from the plans and shops (`npm run seo:build`); `/tr` pre-rendered in Turkish; crawlable footer links; `/terms` clean URL; 1200×630 share image |
+| 2 | #40 | Six landing pages from the shop tiers (`server/landing.ts`), five indexable; `/tr/ikinci-el` has 2 shops, so it's served with noindex and left out of the sitemap |
+| 3 | #41 | Open shop dataset `/data/shops.json` (CC BY 4.0, `Dataset` markup); "Updated" dates from the data; Directus `snapsteal_guides` with three drafts |
+| 4 | #42 | IndexNow key, script and post-deploy workflow; `llms.txt`; creator badge; `docs/seo-outreach.md` |
+
+### Before and after (live crawl, `scripts/seo_crawl.py`)
+
+| | Before | After |
+|---|---|---|
+| URLs in the sitemap (all indexable, all 200) | 2 | 8 |
+| Crawl errors | 4 (5 H1s on each page) | 0 |
+| Warnings (descriptions too long) | 2 | 0 |
+| Pages with JSON-LD | 0 | 8 (Schema.org validator: 0 errors) |
+| Internal links in the HTML | 0 | every indexable page linked from at least 2 others |
+| Home title | "SnapSteal" (9 chars) | "Find Clothes from a Photo: Outfit Finder \| SnapSteal" (52) |
+
+### Speed after (same lab profile as before, median of 3)
+
+| Page | LCP | CLS | TBT | Transfer |
+|---|---|---|---|---|
+| `/` | 812 ms | 0.008 | 186 ms | 62 KB |
+| `/cheaper-lookalikes` | 548 ms | 0 | 14 ms | 5 KB |
+
+The home page is about 10 KB heavier from the FAQ and JSON-LD. Lab runs vary by ±200 ms; all values stay in the "good" range.
+
+### Not done or not verified
+
+- Google's Rich Results Test wasn't run: it needs a browser session with Google. The Schema.org validator passed on every page type.
+- The share image is one image for all pages, not one per page.
+- Guides are drafts in Directus and aren't rendered on the site yet.
+- No real search data yet: Search Console and Bing need the owner (`docs/seo-outreach.md`).
