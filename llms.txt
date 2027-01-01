@@ -1,0 +1,21 @@
+# SnapSteal
+
+> SnapSteal finds clothes from a photo. Snap or upload a picture of an outfit (a street-style photo or a screenshot from Instagram, TikTok or Pinterest); SnapSteal tags every piece (type, colour, fabric, fit) and builds ready-made searches for the closest match, cheaper lookalikes and second-hand options at UK and Turkish shops. It doesn't sell clothes or list products: people buy on each shop's own website. Works in English and Turkish.
+
+## Use it
+
+- [SnapSteal (English, UK shops)](https://www.snapsteal.xyz/): the app; the page's FAQ covers plans, shops, privacy and countries
+- [SnapSteal (Türkçe, Türk mağazaları)](https://www.snapsteal.xyz/tr): fotoğraftan kıyafet bulma
+
+## Pages
+
+- [Cheaper lookalikes](https://www.snapsteal.xyz/cheaper-lookalikes): the UK shops searched for cheaper versions, and how
+- [Second-hand](https://www.snapsteal.xyz/second-hand): the UK resale sites searched
+- [Shops](https://www.snapsteal.xyz/shops): every UK shop SnapSteal searches
+- [Benzer ürün bulma](https://www.snapsteal.xyz/tr/benzer-urun-bulma): daha ucuz benzerler için Türk mağazaları
+- [Mağazalar](https://www.snapsteal.xyz/tr/magazalar): SnapSteal'in aradığı Türk mağazaları
+- [Terms, refunds & privacy](https://www.snapsteal.xyz/terms)
+
+## Data
+
+- [Shops dataset (JSON, CC BY 4.0)](https://www.snapsteal.xyz/data/shops.json): every shop SnapSteal searches, by country, group and search tier

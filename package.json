@@ -18,7 +18,8 @@
     "catalogue:migrate": "tsx catalogue/migrate.ts",
     "catalogue:ingest": "tsx catalogue/ingest.ts",
     "seo:build": "tsx scripts/seo-build.ts",
-    "seo:crawl": "python3 scripts/seo_crawl.py"
+    "seo:crawl": "python3 scripts/seo_crawl.py",
+    "seo:indexnow": "python3 scripts/indexnow.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.114.0",
