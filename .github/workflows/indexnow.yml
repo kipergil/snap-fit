@@ -1,0 +1,23 @@
+name: IndexNow after deploy
+
+# After a push to main, wait for the Vercel deploy, log the sitemap size and tell IndexNow
+# (Bing and friends) which public URLs changed. Pages are never deleted; see docs/seo-audit.md.
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "terms.html", "llms.txt", "server/landing.ts", "server/seo.ts", "server/seo-content.ts", "shared/plans.ts"]
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the deploy
+        run: sleep 240
+      - name: Sitemap size and crawl check
+        run: |
+          curl -s https://www.snapsteal.xyz/sitemap.xml | grep -c "<loc>" | xargs echo "sitemap URLs:"
+          python3 scripts/seo_crawl.py https://www.snapsteal.xyz
+      - name: Submit changed URLs to IndexNow
+        run: python3 scripts/indexnow.py --days 1
